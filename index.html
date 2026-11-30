@@ -921,9 +921,9 @@ button.lc:hover,.lc.on{outline:2px solid var(--ink);outline-offset:1px;z-index:1
 "use strict";
 const SECTORES_BASE=[{id:"continente",nombre:"Continente"},{id:"cruce",nombre:"Cruce"},{id:"isla",nombre:"Isla"}];
 /* admin:true = solo administradores (Reporte semanal y Programas: además el servidor no entrega los programas ni los comentarios a los demás) */
-const TABS=[{id:"resumen",t:"Resumen"},{id:"reporte",t:"Reporte semanal",admin:true},{id:"programas",t:"Programas",admin:true},{id:"linea",t:"Pictograma de la línea"},{id:"modelo3d",t:"Modelo 3D"},{id:"cruce",t:"Cruce Chacao"},{id:"se",t:"S/E Tineo"},{id:"registrar",t:"Registrar avance"},{id:"liberaciones",t:"Liberaciones"},{id:"estructuras",t:"Estructuras"},{id:"herramientas",t:"Herramientas"},{id:"datos",t:"Carga y descarga",admin:true},{id:"config",t:"Configuración",admin:true}];
+const TABS=[{id:"resumen",t:"Resumen"},{id:"reporte",t:"Reporte semanal",admin:true},{id:"programas",t:"Programas",admin:true},{id:"linea",t:"Pictograma de la línea"},{id:"modelo3d",t:"Modelo 3D",admin:true},{id:"cruce",t:"Cruce Chacao"},{id:"se",t:"S/E Tineo"},{id:"registrar",t:"Registrar avance"},{id:"liberaciones",t:"Liberaciones"},{id:"estructuras",t:"Estructuras"},{id:"herramientas",t:"Herramientas"},{id:"datos",t:"Carga y descarga",admin:true},{id:"config",t:"Configuración",admin:true}];
 /* versión de la página: se muestra en el rótulo para confirmar que GitHub Pages ya entrega el archivo nuevo */
-const APP_VER="25-11-2026c";
+const APP_VER="30-11-2026a";
 const FUNG=["amet","ahor","zv","pila"];
 const ABBR={amet:"AM",ahor:"AH",zv:"ZV",pila:"PI",cr:"CR"};
 const EST_TXT={ter:"Terminada",eje:"En ejecución",sin:"Sin iniciar"};
@@ -1382,7 +1382,7 @@ function renderChrome(){
    a la fecha de corte («hasta») y al día anterior al período («desde» − 1).
    Fase 2: enlaces a una vista (?v3d=…), animación semana a semana y vistas 3D en el reporte semanal.
    Fase 3: programado por estructura y vano, con la misma asignación de tareas de la pestaña Programas (pgModel). */
-const M3D={ver:"25-11-2026c",ready:false,sig:"",cfg:null,uni:null,prog:null,focus:null,kpi:null,view:null,urlDone:false,bg:false,shots:null,rep:null};
+const M3D={ver:"30-11-2026a",ready:false,sig:"",cfg:null,uni:null,prog:null,focus:null,kpi:null,view:null,urlDone:false,bg:false,shots:null,rep:null};
 const M3D_EST_F=["pre","fun","rec","pa","er","gi","to","ves","eng","pue","ov","oe","ob","mon","tto","otT"];
 const M3D_VAN_F=["pil","c1a","c1b","c1c","c2a","c2b","c2c","fle","esp","opg","ofl","des","bal","rm1","rm2"];
 const M3D_LS=["continente","cruce","isla"];
@@ -1483,7 +1483,7 @@ function m3dHost(){let host=document.getElementById("m3d-host");
     const main=document.getElementById("main");main.parentNode.insertBefore(host,main.nextSibling);}
   return host;}
 /* se llama desde render(): muestra u oculta el iframe y le envía el avance si cambió */
-function m3dSync(){const on=S.state==="ok"&&cfgOk()&&S.tab==="modelo3d";let host=document.getElementById("m3d-host");
+function m3dSync(){const on=S.state==="ok"&&cfgOk()&&S.canAdmin&&S.tab==="modelo3d";let host=document.getElementById("m3d-host");
   if(!on){if(host){host.hidden=!M3D.bg;host.classList.toggle("m3d-bg",M3D.bg);}return;}
   m3dUrlView();host=m3dHost();host.hidden=false;host.classList.remove("m3d-bg");m3dPost(false);requestAnimationFrame(m3dFit);}
 function vModelo3D(){const R=m3dRango();
@@ -1497,7 +1497,7 @@ function m3dFit(){const host=document.getElementById("m3d-host");if(!host||host.
 window.addEventListener("resize",()=>{if(S.tab==="modelo3d")m3dFit();});
 /* ---------- vistas 3D en el reporte semanal (fase 2) ---------- */
 function m3dRepKey(){const R=S.rep||{};return (R.desde||"")+"_"+(R.hasta||"");}
-function m3dRepBtn(){const r=M3D.rep,k=m3dRepKey();
+function m3dRepBtn(){if(!S.canAdmin)return "";const r=M3D.rep,k=m3dRepKey();
   if(r&&r.key===k&&r.busy)return `<button class="btn small ghost" disabled>Generando vistas 3D…</button>`;
   if(r&&r.key===k&&r.imgs&&r.imgs.length)return `<button class="btn small ghost" data-m3rep="0">Quitar vistas 3D</button>`;
   return `<button class="btn small ghost" data-m3rep="1" title="Agrega al reporte una hoja con la línea completa y el frente del período en el modelo 3D (o, si se trabajó en varios frentes a la vez, los sectores con avance)">Agregar vistas 3D</button>`;}
@@ -1508,7 +1508,7 @@ function m3dRepHoja(hojas,sem){const r=M3D.rep;if(!r||r.key!==m3dRepKey()||!r.im
   const fig=(im,big)=>`<figure class="m3d-fig"><img src="${im.url}" alt="${esc(im.name)} en el modelo 3D"><figcaption>${cap(im,big)}</figcaption></figure>`;
   /* la línea completa grande; si hay más de una vista adicional (sectores), en dos columnas */
   const [a,...rest]=r.imgs,figs=fig(a,true)+(rest.length>1?`<div class="m3d-grid">${rest.map(im=>fig(im,false)).join("")}</div>`:rest.map(im=>fig(im,true)).join(""));
-  hojas.splice(1,0,`<section class="exsec">${exH("3D","Avance en el modelo 3D",`al ${fmtD(R.hasta)} · en naranjo lo ejecutado en ${sem.per}`)}${figs}<p class="small muted" style="margin:0">Mismos datos de la web. Ejecutado en acero y hormigón, lo del período en naranjo y lo pendiente como fantasma; en la vista lejana, cada punto es una estructura con el color de su etapa.${r.imgs.some(im=>M3D_LS.includes(im.v))?" Se trabajó en varios frentes a la vez: en lugar del frente del período van los sectores con avance.":""}</p></section>`);}
+  hojas.splice(1,0,`<section class="exsec">${exH("3D","Avance en el modelo 3D",`al ${fmtD(R.hasta)} · en naranjo lo ejecutado en ${sem.per}`)}${figs}<p class="small muted" style="margin:0">Mismos datos de la web. Se dibuja solo lo ejecutado: en acero y hormigón, y lo del período en naranjo; en la vista lejana, cada punto es una estructura con el color de su etapa.${r.imgs.some(im=>M3D_LS.includes(im.v))?" Se trabajó en varios frentes a la vez: en lugar del frente del período van los sectores con avance.":""}</p></section>`);}
 function m3dRepShots(){const R=S.rep;if(!R||!R.desde||!R.hasta)return;const key=m3dRepKey(),id=Date.now();
   let p;try{p=m3dPayload({desde:R.desde,hasta:R.hasta,modo:"cus"});}catch(e){console.error(e);toast("No se pudo calcular el avance para el modelo 3D.",true);return;}
   M3D.rep={key,busy:true,id,kpi:p.kpi};M3D.bg=S.tab!=="modelo3d";const host=m3dHost();if(M3D.bg){host.hidden=false;host.classList.add("m3d-bg");}
@@ -2423,7 +2423,7 @@ function vDrawer(){
   if(S.drw&&S.drw.lib)return vDrawerLib();
   const D=S.drw;const sec=D.sec;const e=estById(sec,D.id);if(!e)return "";const r=S.P.sec[sec];const st=r.byE[e.id];const k=kE(sec,e.id);
   const vs=vanosOf(sec,e.id);
-  let h=`<div class="scrim" data-close="1"></div><aside class="drawer" role="dialog" aria-modal="true" aria-label="Estructura ${esc(e.id)}"><div class="dh"><div><span class="chip"><span class="dot" style="--c:${secColor(sec)}"></span>${esc(secById(sec).nombre)} · ${esc(e.tt||"")}</span><h2>Estructura <span class="mono">${esc(e.id)}</span></h2>${estHtml(estado(st))} <button class="btn small ghost m3d-ver" data-m3d="${esc(e.id)}">Ver en el modelo 3D</button></div><button class="xbtn" data-close="1" aria-label="Cerrar">×</button></div><div class="db">`;
+  let h=`<div class="scrim" data-close="1"></div><aside class="drawer" role="dialog" aria-modal="true" aria-label="Estructura ${esc(e.id)}"><div class="dh"><div><span class="chip"><span class="dot" style="--c:${secColor(sec)}"></span>${esc(secById(sec).nombre)} · ${esc(e.tt||"")}</span><h2>Estructura <span class="mono">${esc(e.id)}</span></h2>${estHtml(estado(st))}${S.canAdmin?` <button class="btn small ghost m3d-ver" data-m3d="${esc(e.id)}">Ver en el modelo 3D</button>`:""}</div><button class="xbtn" data-close="1" aria-label="Cerrar">×</button></div><div class="db">`;
   h+=`<div class="meta"><div><span>Tipo</span>${esc(e.tipo||"—")}</div><div><span>Torre</span><b class="mono">${esc(e.torre||"—")}</b></div><div><span>Contratista</span>${esc(e.contr||"—")}${esPomp(e)?`<small class="muted" style="display:block">${POMP.nombre}: contrato aparte</small>`:""}</div><div><span>Vértice</span>${esc(vertice(e.id)||"—")}</div><div><span>Liberación</span><button class="linkbtn" style="font-family:var(--f-body);text-align:left" data-libopen="${esc(kLibE(sec,e.id))}">${LIB_GEN[libGen(kLibE(sec,e.id))].t}</button></div><div><span>Fundación</span>${(()=>{const g=st.fun>0?st.fg:(sec==="cruce"?st.fg:(D.fgSel||e.fund||null));return g?esc(grupoById(g).nombre):"Sin definir";})()}</div></div>`;
   h+=figsHtml([["Total",totE(st,sec),1],["Prelim.",st.pre],["Fundación",st.fun],["Montaje",st.mon],["Tend. torre",tenTorre(st,sec)]]);
   h+=`<div class="note small">Toca una actividad para registrar su avance acumulado.</div>`;

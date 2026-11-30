@@ -10,7 +10,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap">
 <style>
 /* Avance 3D: el modelo de la línea pintado con el avance registrado en la web.
-   Colores y letras de la web de avance (Barlow); naranjo = avance del período; fantasma = por ejecutar. */
+   Colores y letras de la web de avance (Barlow); naranjo = avance del período; lo por ejecutar no se dibuja. */
 :root{color-scheme:light;--bg:#eef1f3;--panel:#ffffff;--panel2:#f5f7f8;--ink:#14212b;--ink2:#44525d;--mute:#76838d;--line:#d9dfe3;--line2:#bfc9d0;--accent:#1f5fbf;
  --or:#ff6b1a;--fun:#0f8a1f;--mon:#5a46c8;--pre:#d99a00;--sin:#8a97a0;--mag:#d6127e;--sea:#bfe3ee;--land:#efeadb;--viewbg:#dcebf0;
  --f-disp:"Barlow Semi Condensed","Bahnschrift","Arial Narrow",system-ui,sans-serif;--f-body:"Barlow","Segoe UI",system-ui,-apple-system,sans-serif}
@@ -181,6 +181,11 @@ const AD70={pata0:5.2,base0:10.65,K:.126,body:[[0,3.65],[14,1.5],[24.2,1.28],[34
  arms:[{u:14,L:8.7,d:1.8,shape:'tri',str:'A'},{u:24.2,L:7.9,d:1.8,shape:'tri',str:'A'},{u:34.2,L:7.6,d:1.8,shape:'tri',str:'A'}],
  peak:{u0:36,u1:41.85,w0:1.05,w1:.5,gw:4.0}};
 const scaleType=(t,k)=>({pata0:t.pata0*k,base0:t.base0*k,K:t.K,body:t.body.map(([u,w])=>[u*k,w*Math.min(k,1.15)]),arms:t.arms.map(a=>({...a,u:a.u*k,L:a.L*k,d:a.d*k})),peak:{...t.peak,u0:t.peak.u0*k,u1:t.peak.u1*k,gw:t.peak.gw*k}});
+// T500.1M (Base +0, 56,0 m): patas 7,11 m, base 11,0 m, fuste recto hasta la cúspide; crucetas anchas con cordón inclinado ('beam'),
+// conductores anclados a ±6,45 m (ph) en ambas caras; tr = estructura de transposición
+const T5={tr:1,pata0:7.11,base0:11.0,K:.1138,body:[[0,2.248],[31.82,1.246]],
+ arms:[{u:3.90,d:-3.90,L:13.13,e:-.60,we:1.0,shape:'beam',str:'A',ph:6.45},{u:15.90,d:3.00,L:6.30,shape:'tri',str:'A',ph:6.45},{u:27.91,d:3.91,L:13.13,e:.60,we:1.0,shape:'beam',str:'A',ph:6.45}],
+ peak:{u0:31.82,u1:37.91,w0:1.246,w1:.12,gw:0}};
 const TYPES={
  '50ADV.1M':{name:'50ADV.1M',uso:'Suspensión',col:'#2c6e8f',src:'As built, láminas 1 y 2',g:ADV},
  '50AD1V':{name:'50AD1V',uso:'Suspensión',col:'#5aa7c9',approx:1,src:'Aproximada: silueta de la 50ADV.1M',g:ADV},
@@ -189,7 +194,7 @@ const TYPES={
  '50AD35':{name:'50AD35',uso:'Anclaje',col:'#e07a1f',src:'Plano de diseño J&T (41-ES-PL-0003)',g:{pata0:5.2,base0:10.65,K:.151,body:[[0,3.71],[14,1.6],[23.2,1.43],[32.25,1.2],[38.45,1.0]],
   arms:[{u:14,L:7.4,d:2.0,shape:'tri',str:'A'},{u:23.2,L:6.87,d:2.0,shape:'tri',str:'A'},{u:32.25,L:6.45,d:2.0,shape:'tri',str:'A'}],peak:{u0:38.45,u1:43.45,w0:1.0,w1:.06,gw:0}}},
  '50AD70':{name:'50AD70',uso:'Anclaje / remate',col:'#c0392b',src:'Plano de montaje ENDESA, lámina 1',g:AD70},
- 'T500.1M':{name:'T500.1M',uso:'Transposición',col:'#8e44ad',approx:1,src:'Aproximada: silueta de la 50AD70',g:AD70},
+ 'T500.1M':{name:'T500.1M',uso:'Transposición',col:'#8e44ad',src:'Plano de montaje de conjuntos 43-LT-PL-0001-L0001 (esc. 1:250) y revisión electromecánica 01-LT-INFO-0002, fig. 10',g:T5},
  '22A.4C':{name:'22A.4C',uso:'Anclaje',col:'#6d4c41',approx:1,src:'Aproximada: silueta genérica 43,7 m',g:null},
  '22R_4C':{name:'22R.4C',uso:'Anclaje',col:'#8d6e63',approx:1,src:'Aproximada: silueta genérica 43,7 m',g:null},
  '22RD20.3':{name:'22RD20.3',uso:'Anclaje / remate',col:'#a1887f',approx:1,src:'Aproximada: silueta genérica 43,7 m',g:null},
@@ -269,6 +274,13 @@ function members(s){if(s.t&&s.t.zc)return zcMembers(s);const g=s.g,M=[],add=(a,b
  if(p.gw){const y=cy+p.u1-.6,w=hwU(g,p.u1-.6);for(const sx of[-1,1])for(const z of[-1,1]){add(V(sx*w,y,z*w),V(sx*p.gw,y,0),.06,5);add(V(sx*w,y-1.2,z*w),V(sx*p.gw,y,0),.045,5);}}
  // crucetas
  for(const a of g.arms){const yb=cy+a.u,yt=yb+a.d,hb=hwU(g,a.u),ht=hwU(g,a.u+a.d);
+  if(a.shape==='beam'){const we=a.we||1,ye=yb+(a.e||0),N=Math.max(4,Math.round((a.L-Math.min(hb,ht))/2.2));
+   for(const sx of[1,-1]){const bot=f=>{const x=hb+(a.L-hb)*f,w=hb+(we-hb)*f;return[V(sx*x,yb,w),V(sx*x,yb,-w)]};
+    const top=f=>{const x=ht+(a.L-ht)*f,y=yt+(ye-yt)*f,w=ht+(we-ht)*f;return[V(sx*x,y,w),V(sx*x,y,-w)]};
+    for(let i=0;i<N;i++){const f0=i/N,f1=(i+1)/N,b0=bot(f0),b1=bot(f1),t0=top(f0),t1=top(f1);
+     for(let j=0;j<2;j++){add(b0[j],b1[j],.08,4);add(t0[j],t1[j],.08,4);add(i%2?t0[j]:b0[j],i%2?b1[j]:t1[j],.045,4);add(b1[j],t1[j],.04,4);}
+     add(b1[0],b1[1],.04,4);add(b0[0],b1[1],.035,4);add(t1[0],t1[1],.035,4);}}
+   continue;}
   for(const sx of[1,-1]){const tip=V(sx*a.L,yb,0),wj=a.shape==='rect'?1.6:.0;
    const xj=a.shape==='rect'?a.L-a.Lt:a.L;const N=Math.max(3,Math.round((xj-hb)/2.2));
    const bot=f=>{const x=hb+(xj-hb)*f,w=hb+(wj/2-hb)*f;return[V(sx*x,yb,w),V(sx*x,yb,-w)]};
@@ -292,7 +304,7 @@ function attach(s,side,dirSign){if(s.t.zc){const L=ZC.string;return{ph:[V(side*3
  for(const a of g.arms){const yb=cy+a.u;let p;
   if(a.str==='V'){const v=a.leg*Math.sin(a.ang*Math.PI/180);p=V(side*a.ph,yb-v-.42,0);}
   else if(a.str==='I')p=V(side*(a.L-.4),yb-a.leg,0);
-  else p=V(side*(a.L-.15),yb-.35,dirSign*(g.ml?0:5.6));
+  else p=V(side*(a.ph||a.L-.15),yb-.35,dirSign*(g.ml?0:5.6));
   out.push(p);}
  const gw=g.peak.gw?V(side*g.peak.gw,cy+g.peak.u1-.5,0):V(0,cy+g.peak.u1+.1,0);return{ph:out,gw};}
 function toWorld(s,p){const c=Math.cos(s.rot),sn=Math.sin(s.rot);return V(s.x+p.x*c+p.z*sn,s.z+p.y,s.w-p.x*sn+p.z*c)}
@@ -353,7 +365,7 @@ function TS(s){if(!PG.d)return null;let t=TSC.get(s.i);if(t)return t;
  TSC.set(s.i,t);return t;}
 const DEVCOL={ade:'#17a34a',ok:'#3a7bd5',lev:'#e8a317',atr:'#e0261b',fut:'#8a97a0',np:'#8a97a0'};
 const DEVTXT={ade:'Adelantada',ok:'En plazo (±5 pp)',lev:'Atraso leve (5 a 20 pp)',atr:'Atrasada (más de 20 pp)',fut:'Aún no programada',np:'Sin programa asignado'};
-// clase de un elemento: g = por ejecutar (fantasma), b = ejecutado antes del período, p = ejecutado en el período
+// clase de un elemento: g = por ejecutar (no se dibuja), b = ejecutado antes del período, p = ejecutado en el período
 const clsOf=p=>{if(p[1]<=1e-6)return'g';if(p[0]>=p[1]-1e-6)return'b';return p.mid||'p';};
 const midOf=(k,p)=>k==='p'&&p&&p.mid?p.mid:k;
 const hlOn=()=>!isPlan()&&(PG.modo==='per'||PG.hl);
@@ -383,6 +395,19 @@ function SPD(a,b,ch){if(!PG.d)return null;const r=vanRec(a,b);if(!r)return{nd:1}
  return{nd:0,ph,pil:pp('pil'),esp:pp('esp'),g:pp('opg'),des:pp('des'),bal:pp('bal'),r};}
 // clase de un tramo de vano en la fracción t (desde la torre de atrás): b, p, piloto (lb/lp) o g
 function spanCls(t,x,pil){if(t<=x[0]+1e-6)return'b';if(t<=x[1]+1e-6)return x.mid||'p';if(pil&&t<=pil[1]+1e-6)return t<=pil[0]+1e-6?'lb':'lp';return'g';}
+/* estructura de transposición T500.1M (planos 43-LT-PL-0001-L0001 y 01-LT-INFO-0002, fig. 10): cada fase llega anclada a una cara y sale
+   anclada desde la otra, en ±6,45 m; los puentes la pasan a otra posición: inferior → media y media → superior colgando de las cadenas de
+   suspensión del puente (Fig. 3, 4,65 m bajo la media y la superior), y la superior baja a la inferior por fuera, sostenida por las cadenas
+   verticales de los extremos de las crucetas anchas (Fig. 4 colgando de la superior y Fig. 5 de pie en la inferior).
+   El sentido de giro no está en los planos disponibles: se dibuja con la cara de Tineo atrás (z<0) y la de Ancud adelante. */
+function trJumpers(s,side){const g=s.g,cy=s.ccY,[aB,aM,aT]=g.arms,X=side*aB.ph,zf=5.55,xi=side*(aB.ph+2.6),xo=side*(aT.L-.05);
+ const yB=cy+aB.u-.35,yM=cy+aM.u-.35,yT=cy+aT.u-.35,cM=cy+aM.u-4.65,cT=cy+aT.u-4.65,yoT=cy+aT.u-4.2,yoB=cy+aB.u+4.2;
+ const C=(pts,n)=>new T.CatmullRomCurve3(pts.map(([x,y,z])=>V(x,y,z)),false,'centripetal').getPoints(n);
+ return{j:[C([[X,yB,-zf],[X,yB+2.2,-3.2],[X,cM,0],[X,yM-1.6,3.2],[X,yM,zf]],28),
+           C([[X,yM,-zf],[X,yM+2.2,-3.2],[X,cT,0],[X,yT-1.6,3.2],[X,yT,zf]],28),
+           C([[X,yT,-zf],[xi,yT-1.4,-2.6],[xo,yoT,-.4],[xo,(yoT+yoB)/2,0],[xo,yoB,.4],[xi,yB+1.4,2.6],[X,yB,zf]],64)],
+  sus:[[V(X,cy+aT.u,0),cT],[V(X,cy+aM.u,0),cM]],
+  ver:[[V(xo,cy+aT.u,-.9),V(xo,yoT,-.25)],[V(xo,cy+aT.u,.9),V(xo,yoT,.25)],[V(xo,cy+aB.u,-.9),V(xo,yoB,-.25)],[V(xo,cy+aB.u,.9),V(xo,yoB,.25)]]};}
 const secOf=s=>{if(['1CA','1CB','LC2','LC3','4CA','4CB'].includes(s.n))return'cruce';if(s.n==='ML NVA ANCUD'||parseInt(s.n,10)>=181)return'isla';return'continente';};
 
 /* marcadores de estado (vista lejana): punto por estructura con el color de la etapa alcanzada; aro naranjo = avance en el período */
@@ -399,9 +424,12 @@ const MKM=new T.ShaderMaterial({transparent:true,depthTest:false,depthWrite:fals
    float halo=vH*smoothstep(1.16-aa,1.16,q)*(1.-smoothstep(1.58-aa,1.58,q));
    float a=max(disc,halo);if(a<.02)discard;
    gl_FragColor=vec4(mix(uOr,col,disc),a*uO*vA);}`});
+/* lo no ejecutado no aparece en el modelo: una estructura sin ningún avance no se dibuja ni lleva punto ni rótulo;
+   en «Vs. programa» sí aparece si ya debía tener avance (atraso, en rojo) */
+function shown(s){if(!PG.d||s.tipo==='ML')return true;const t=TS(s);if(!t||t.st[1]!=='sin')return true;return isPlan()&&!!t.dev&&t.dev.k!=='fut'&&t.dev.k!=='np';}
 function buildMarkers(){if(mkObj){scene.remove(mkObj);mkObj.geometry.dispose();mkObj=null;}
  const P=[],C=[],F=[],H=[],A=[],c=new T.Color();
- for(const s of ST){if(s.tipo==='ML')continue;const t=TS(s),st=t?t.st[1]:'sin';
+ for(const s of ST){if(s.tipo==='ML'||!shown(s))continue;const t=TS(s),st=t?t.st[1]:'sin';
   P.push(s.x,s.z+s.top+4,s.w);
   if(isPlan()){const dk=t&&t.dev?t.dev.k:'np';c.set(DEVCOL[dk]);C.push(c.r,c.g,c.b);F.push(dk==='fut'||dk==='np'?0:1);H.push(0);A.push(dk==='fut'||dk==='np'?.5:1);continue;}
   c.set(MKCOL[st]);C.push(c.r,c.g,c.b);F.push(st==='funT'||st==='ter'?1:0);
@@ -442,13 +470,13 @@ let toastT=0;function toast(m){const t=$('toast');t.textContent=m;t.classList.ad
 
 // todas las torres como líneas (vista lejana)
 let farObj=null;
-// vista lejana: perfiles como líneas; ejecutado (acero o pintura), período (naranjo) y por ejecutar (fantasma)
+// vista lejana: perfiles como líneas; ejecutado (acero o pintura) y período (naranjo); lo por ejecutar no se dibuja
 function buildFar(){if(farObj){scene.remove(farObj);farObj.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material&&o.material!==GHL&&o.material!==REDL)o.material.dispose();});}
  farObj=new T.Group();ghostTheme();const pos=[],col=[],gp=[],rp=[],c=new T.Color();
  for(const s of ST){s.M=s.M||members(s);const t=TS(s),c0=t?cutY(s,t.h[0]):Infinity,c1=t?cutY(s,t.h[1]):Infinity;
   const segs=s.t.zc?s.M.flatMap(([a,b])=>zcSplit(a,b)):s.M;
   for(const m of segs)splitY(m[0],m[1],c0,c1,(p,q,k)=>{const A=toWorld(s,p),B=toWorld(s,q);k=midOf(k,t&&t.h);
-   if(k==='g'){gp.push(A.x,A.y,A.z,B.x,B.y,B.z);return;}if(k==='r'){rp.push(A.x,A.y,A.z,B.x,B.y,B.z);return;}
+   if(k==='g')return;if(k==='r'){rp.push(A.x,A.y,A.z,B.x,B.y,B.z);return;}
    c.set(kcol(s.t.zc?zcCol((p.y+q.y)/2):col3(s),k));pos.push(A.x,A.y,A.z,B.x,B.y,B.z);col.push(c.r,c.g,c.b,c.r,c.g,c.b);});}
  if(pos.length){const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('color',new T.Float32BufferAttribute(col,3));farObj.add(new T.LineSegments(g,new T.LineBasicMaterial({vertexColors:true})));}
  if(gp.length){const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(gp,3));farObj.add(new T.LineSegments(g,GHL));}
@@ -492,10 +520,10 @@ const numMat=n=>plateMat('n'+n,x=>{x.fillStyle='#fff';x.fillRect(0,0,256,320);x.
 function towerAcc(s,t,c0,c1,base,acc,wires){const W=p=>toWorld(s,p),qq=rqT(s);
  for(const[p,u,v,nn,sz]of gussets(s)){if(p.y>c1)continue;const gk=p.y<c0?'b':midOf('p',t&&t.h);if(gk==='r')continue;acc.gu.push(new T.Matrix4().makeBasis(u.clone().applyQuaternion(qq).multiplyScalar(sz),v.clone().applyQuaternion(qq).multiplyScalar(sz*.62),nn.clone().applyQuaternion(qq).multiplyScalar(.012)).setPosition(W(p)));acc.guc.push(new T.Color(kcol(base,gk)));}
  if(!s.feet||s.feet.length<4)return;
- // dados de fundación: completos, a medio hacer (más bajos) o fantasma si aún no hay fundación
+ // dados de fundación: completos o a medio hacer (translúcidos); sin fundación no se dibujan
  const qp=V(.9,1.6,.9);
  s.feet.forEach((f,k)=>{const fp=t?((t.legs&&t.legs[k])||t.f):[1,1],cl=clsOf(fp);
-  const M=new T.Matrix4().compose(W(f).add(V(0,-.3,0)),qq,qp);if(cl==='g'){acc.pedg.push(M);return;}if(cl==='r'){acc.pedr.push(M);return;}
+  const M=new T.Matrix4().compose(W(f).add(V(0,-.3,0)),qq,qp);if(cl==='g')return;if(cl==='r'){acc.pedr.push(M);return;}
   // terminada: dado macizo; en ejecución: dado translúcido
   if(fp[1]>=.9995){acc.ped.push(M);acc.pedc.push(new T.Color(kcol(PCOL.conc,cl)));}else{acc.pedt.push(M);acc.pedtc.push(new T.Color(kcol(PCOL.conc,cl)));}});
  const done=c1===Infinity;
@@ -522,7 +550,7 @@ function buildNear(){scene.remove(nearObj);nearObj.traverse(o=>{if(o.isInstanced
  const solid=[],solidC=[],ghost=[],red=[],acc={gu:[],guc:[],bolt:[],ped:[],pedc:[],pedg:[],pedr:[],pedt:[],pedtc:[],plates:[],pile:[],pilec:[]},wires=[];
  for(const s of list){const t=TS(s),c0=t?cutY(s,t.h[0]):Infinity,c1=t?cutY(s,t.h[1]):Infinity;
   const base=!PG.d&&s.i===state.sel&&state.cmode!=='acero'?'#d6127e':col3(s);
-  for(const[a,b,r]of s.M)splitY(a,b,c0,c1,(p,q,k)=>{const m=memM(toWorld(s,p),toWorld(s,q),r*1.3);k=midOf(k,t&&t.h);if(k==='g'){ghost.push(m);return;}if(k==='r'){red.push(m);return;}
+  for(const[a,b,r]of s.M)splitY(a,b,c0,c1,(p,q,k)=>{const m=memM(toWorld(s,p),toWorld(s,q),r*1.3);k=midOf(k,t&&t.h);if(k==='g')return;if(k==='r'){red.push(m);return;}
    const cc=new T.Color(kcol(base,k));if(dk&&state.cmode!=='acero'&&!PG.d)cc.lerp(new T.Color(1,1,1),.25);solid.push(m);solidC.push(cc);});
   if(s.tipo!=='ML')towerAcc(s,t,c0,c1,base,acc,wires);else for(const f of s.feet){acc.ped.push(new T.Matrix4().compose(toWorld(s,f).add(V(0,-.5,0)),rqT(s),V(.9,1.6,.9)));acc.pedc.push(new T.Color(PCOL.conc));}}
  const instC=(geo,mat,ms,cs)=>{const m=new T.InstancedMesh(geo,mat,ms.length);ms.forEach((x,i)=>{m.setMatrixAt(i,x);m.setColorAt(i,cs[i])});return m};
@@ -540,7 +568,7 @@ function buildNear(){scene.remove(nearObj);nearObj.traverse(o=>{if(o.isInstanced
  if(wires.length)nearObj.add(new T.LineSegments(new T.BufferGeometry().setFromPoints(wires),new T.LineBasicMaterial({color:dk?0x8b9296:0x3d4245})));
  if(zcs.length){const pieces=[],gz=[],zr=[];
   for(const s of zcs){const t=TS(s),c0=t?cutY(s,t.h[0]):Infinity,c1=t?cutY(s,t.h[1]):Infinity;
-   for(const[a,b,d]of s.M)for(const[p0,q0]of zcSplit(a,b))splitY(p0,q0,c0,c1,(p,q,k)=>{const A=toWorld(s,p),B=toWorld(s,q);k=midOf(k,t&&t.h);if(k==='g')gz.push(memM(A,B,d));else if(k==='r')zr.push(memM(A,B,d));else pieces.push([memM(A,B,d),new T.Color(kcol(zcCol((p.y+q.y)/2),k))]);});}
+   for(const[a,b,d]of s.M)for(const[p0,q0]of zcSplit(a,b))splitY(p0,q0,c0,c1,(p,q,k)=>{const A=toWorld(s,p),B=toWorld(s,q);k=midOf(k,t&&t.h);if(k==='g')return;if(k==='r')zr.push(memM(A,B,d));else pieces.push([memM(A,B,d),new T.Color(kcol(zcCol((p.y+q.y)/2),k))]);});}
   if(pieces.length){const tm=instC(TUBE,PAINT,pieces.map(x=>x[0]),pieces.map(x=>x[1]));tm.castShadow=true;nearObj.add(tm);}
   if(gz.length)nearObj.add(inst(TUBE,GHM,gz));if(zr.length)nearObj.add(inst(TUBE,REDM,zr));}
  {const s=ST[state.sel];if(s&&all.includes(s)&&PG.d){const r0=s.t.zc?32:Math.max(5,Math.abs((s.feet&&s.feet[0]?s.feet[0].x:5))*1.42+2.5);
@@ -551,7 +579,7 @@ function buildNear(){scene.remove(nearObj);nearObj.traverse(o=>{if(o.isInstanced
 let condObj=null;
 function buildCond(){if(condObj){scene.remove(condObj);condObj.traverse(o=>{if(o.geometry)o.geometry.dispose();});}condObj=new T.Group();ghostTheme();ZCSTR.length=0;
  const cp=[],cc=[],gp=[],rp=[],c=new T.Color(),dk=isDark();
- const add=(P,Q,k,kind)=>{if(k==='g'){gp.push(P.x,P.y,P.z,Q.x,Q.y,Q.z);return;}if(k==='r'){rp.push(P.x,P.y,P.z,Q.x,Q.y,Q.z);return;}
+ const add=(P,Q,k,kind)=>{if(k==='g')return;if(k==='r'){rp.push(P.x,P.y,P.z,Q.x,Q.y,Q.z);return;}
   const base=kind==='g'?(dk?'#a98fc0':PCOL.opgw):(dk?PCOL.condD:PCOL.cond);
   c.set(k==='lb'?kcol(PCOL.pil,'b'):k==='lp'?kcol(PCOL.pil,'p'):kcol(base,k));cp.push(P.x,P.y,P.z,Q.x,Q.y,Q.z);cc.push(c.r,c.g,c.b,c.r,c.g,c.b);};
  const span=(P,Q,C,x,pil,kind)=>{const L=Math.hypot(Q.x-P.x,Q.z-P.z),n=Math.max(4,Math.min(120,Math.round(L/12)));let prev=null;
@@ -566,6 +594,9 @@ function buildCond(){if(condObj){scene.remove(condObj);condObj.traverse(o=>{if(o
   for(let p=0;p<3;p++){const pa=A.ph[Math.min(p,A.ph.length-1)],pb=B.ph[Math.min(p,B.ph.length-1)];
    for(const[dx,dy]of sub)span(toWorld(a,V(pa.x+dx,pa.y+dy,pa.z)),toWorld(b,V(pb.x+dx,pb.y+dy,pb.z)),C,X(p),PIL,'c');}
   if(a.tipo!=='ML'&&b.tipo!=='ML')span(toWorld(a,A.gw),toWorld(b,B.gw),Cg,!sd?null:sd.nd?Z:sd.g,null,'g');}
+ // puentes de la estructura de transposición (T500.1M): cruzan de una cara a la otra cambiando de nivel
+ for(const s of ST){if(!s.g.tr)continue;const t=TS(s);if(t&&t.h[1]<.9995)continue;const k=t?midOf(clsOf(t.j),t.j):'b';if(k==='g')continue;
+  for(const side of[1,-1])for(const pts of trJumpers(s,side).j)for(let i=0;i<pts.length-1;i++)add(toWorld(s,pts[i]),toWorld(s,pts[i+1]),k,'c');}
  // cadenas de anclaje y aisladores (solo donde la torre ya está vestida)
  const ins=[];for(const s of ST){const t=TS(s);if(t&&(isPlan()?P1(t.a,'ves'):t.v[1])<=0&&!t.ml)continue;
   for(const side of[1,-1])for(const a of s.g.arms){const cy=s.ccY,yb=cy+a.u;
@@ -626,7 +657,7 @@ function zcFixed(s){const g=zcGroup(s),bars=[],rungs=[],hoops=[],deck=[],t=TS(s)
   for(const p of LP){const b=new T.Mesh(LBOX,LBM);b.position.copy(p).add(V(0,-.11,0));g.add(b);const d=new T.Mesh(LDOME,LAMP);d.position.copy(p);g.add(d);const sp=new T.Sprite(LGLOW);sp.position.copy(p).add(V(0,.08,0));sp.scale.setScalar(.022);sp.renderOrder=5;g.add(sp);}}
  if(c1>16){const w=zcHW(14.83),pb=new T.Mesh(BOXG,LBM);pb.scale.set(.4,1.1,.85);pb.position.set(w+.45,14.83,-(w-1.4));g.add(pb);}   // caja de alimentación de las balizas
  // fundaciones bajo cada pata: por pata según la web (fundación del cruce se mide por pata)
- s.feet.forEach((f,k)=>{const fp=t?((t.legs&&t.legs[k])||t.f):[1,1],cl=clsOf(fp),geo=new T.CylinderGeometry(1.5,1.7,2.2,20);
+ s.feet.forEach((f,k)=>{const fp=t?((t.legs&&t.legs[k])||t.f):[1,1],cl=clsOf(fp);if(cl==='g')return;const geo=new T.CylinderGeometry(1.5,1.7,2.2,20);
   const part=cl!=='g'&&cl!=='r'&&fp[1]<.9995,m=new T.Mesh(geo,cl==='g'?GHM:cl==='r'?REDM:new T.MeshLambertMaterial({color:kcol(PCOL.conc,cl),transparent:part,opacity:part?.5:1,depthWrite:!part}));
   m.position.set(f.x,f.y-1.0,f.z);m.castShadow=cl!=='g'&&cl!=='r'&&!part;g.add(m);});
  return g}
@@ -732,7 +763,7 @@ function buildHW(all){const g=new T.Group(),L={},lines=[],lcol=[],pil=[],pcol=[]
     put('link',alongM(P.clone().addScaledVector(dir,.05),dir));const A0=P.clone().addScaledVector(dir,.24);rod(P.clone().addScaledVector(dir,.08),A0,.016);put('horn',alongM(A0,dir));
     const E=string(A0,H,25,det);put('rack',alongM(E.clone().addScaledVector(dir,-.165),dir));rod(E,H,.02);hang(s,x,Hy,det,true);}
    else if(!gg.ml){// anclaje doble con tensor: grillete U, yugo L-24J, cuerno, 2×26 vidrios a 400 mm, yugo LFS-2440, anillo FJ-500N2, tensores y grapas de compresión NYS-355L
-    const x0=side*(a.L-.15),y0=yb-.35,jr=jumperRule(s),js=jr==='both'||(jr==='one'&&side===s.inner),drop=js?4.75:3.2;
+    const x0=side*(a.ph||a.L-.15),y0=yb-.35,jr=jumperRule(s),js=jr==='both'||(jr==='one'&&side===s.inner),drop=js?4.75:3.2;
     for(const z of[-1,1]){const Q=rq(s,z<0),out=W(s,x0,y0,z).sub(W(s,x0,y0,0)).normalize();
      put('link',alongM(W(s,x0,y0,z*.2),out));rod(W(s,x0,y0,z*.25),W(s,x0,y0,z*.45),.016);put('yokeT',atM(W(s,x0,y0,z*.45),Q));
      put('horn',basisM(W(s,x0,y0+.02,z*.72),out,UP));
@@ -740,14 +771,28 @@ function buildHW(all){const g=new T.Group(),L={},lines=[],lcol=[],pil=[],pcol=[]
      put('yokeL',atM(W(s,x0,y0,z*4.74),Q));put('shr',atM(W(s,x0,y0+.42,z*4.45),Q));rod(W(s,x0,y0+.05,z*4.72),W(s,x0,y0+.42,z*4.72),.016);
      for(const[dx,dy]of QUAD0){put('tens',atM(W(s,x0+dx,y0+dy,z*5.0),Q));put('dead',atM(W(s,x0+dx,y0+dy,z*5.26),Q));}}
     // puente eléctrico (actividad «Puentes y accesorios en torre»): haz de 4 subconductores con separadores rígidos FJG-440/24D
-    if(!t||t.j[1]>0){const k0=curK;curK=t?clsOf(t.j):'b';const jy=z=>y0-drop*(1-(z/5.55)**2);
+    if(!gg.tr&&(!t||t.j[1]>0)){const k0=curK;curK=t?clsOf(t.j):'b';const jy=z=>y0-drop*(1-(z/5.55)**2);
      for(const[dx,dy]of QUAD0){const pts=[];for(let i=0;i<=24;i++){const z=-5.55+11.1*i/24;pts.push(W(s,x0+dx,jy(z)+dy,z));}tubeAppend(curK==='r'?TB.jR:curK==='b'?TB.j:TB.jP,pts,.0122);for(let i=0;i<24;i++){lines.push(pts[i],pts[i+1]);const cc=curK==='r'?CR:curK==='b'?CC:CO;lcol.push(cc.r,cc.g,cc.b,cc.r,cc.g,cc.b);}}
      for(const z of[-3.3,-1.1,1.1,3.3])put('spj',atM(W(s,x0,jy(z),z),rq(s)));
      if(js){// cadena de suspensión del puente (Fig. 3): 25 vidrios, yugo, grapas sin varillas y contrapeso de 25 kg
       const P=W(s,x0,yb,0),Hy=y0-drop+.42,H=W(s,x0,Hy,0),dir=H.clone().sub(P).normalize();put('link',alongM(P.clone().addScaledVector(dir,.05),dir));
       const A0=P.clone().addScaledVector(dir,.24);rod(P.clone().addScaledVector(dir,.08),A0,.016);const E=string(A0,H,25,det);put('rack',alongM(E.clone().addScaledVector(dir,-.165),dir));rod(E,H,.02);
       hang(s,x0,Hy,det,false);put('cw',atM(W(s,x0,y0-drop-.62,0),rq(s)));}
-     curK=k0;}}});}
+     curK=k0;}}});
+   // transposición (T500.1M): tres puentes por circuito que cambian de nivel al cruzar de una cara a la otra
+   if(gg.tr&&(!t||t.j[1]>0)){const k0=curK;curK=t?midOf(clsOf(t.j),t.j):'b';
+    if(curK!=='g'){const J=trJumpers(s,side),TBk=curK==='r'?TB.jR:curK==='b'?TB.j:TB.jP,cc=curK==='r'?CR:curK==='b'?CC:CO,ex=W(s,1,0,0).sub(W(s,0,0,0)).normalize();
+     for(const pts of J.j){const P=pts.map(p=>W(s,p.x,p.y,p.z));
+      // haz de 4 subconductores a 400 mm, en un marco perpendicular al recorrido del puente
+      for(const[dx,dy]of QUAD0){const q=P.map((p,i)=>{const d=P[Math.min(i+1,P.length-1)].clone().sub(P[Math.max(i-1,0)]).normalize();let n1=new T.Vector3().crossVectors(d,UP);if(n1.lengthSq()<1e-6)n1=ex.clone();n1.normalize();const n2=new T.Vector3().crossVectors(n1,d).normalize();return p.clone().addScaledVector(n1,dx).addScaledVector(n2,dy);});
+       tubeAppend(TBk,q,.0122);}
+      for(let i=0;i<P.length-1;i++){lines.push(P[i],P[i+1]);lcol.push(cc.r,cc.g,cc.b,cc.r,cc.g,cc.b);}}
+     // cadenas de suspensión del puente (Fig. 3): 25 vidrios, yugo, grapas y contrapeso
+     for(const[top,cyc]of J.sus){const P=W(s,top.x,top.y,0),Hy=cyc+.42,Hp=W(s,top.x,Hy,0),dir=Hp.clone().sub(P).normalize();put('link',alongM(P.clone().addScaledVector(dir,.05),dir));
+      const A0=P.clone().addScaledVector(dir,.24);rod(P.clone().addScaledVector(dir,.08),A0,.016);const E=string(A0,Hp,25,det);put('rack',alongM(E.clone().addScaledVector(dir,-.165),dir));rod(E,Hp,.02);hang(s,top.x,Hy,det,false);put('cw',atM(W(s,top.x,cyc-.62,0),rq(s)));}
+     // cadenas verticales en los extremos de las crucetas anchas: colgando de la superior (Fig. 4) y de pie sobre la inferior (Fig. 5)
+     for(const[A,B]of J.ver){const P=W(s,A.x,A.y,A.z),Q=W(s,B.x,B.y,B.z),dir=Q.clone().sub(P).normalize();put('link',alongM(P.clone().addScaledVector(dir,.05),dir));string(P.clone().addScaledVector(dir,.3),Q,26,det);}}
+    curK=k0;}}
   // OPGW en la torre: grapa de suspensión con varillas y puente de puesta a tierra (vestido); amortiguadores Stockbridge FR-3/33 (engrampado)
   if(!t||t.o[1]>0){const og=attach(s,1,1).gw,sides=gg.peak.gw?[1,-1]:[0];
    for(const sd of sides){const ox=sd?sd*gg.peak.gw:0,oy=og.y,Q=rq(s);curK=t?clsOf(t.o):'b';put('opgc',atM(W(s,ox,oy,0),Q));rod(W(s,ox,oy+.1,0),W(s,ox,oy+.5,0),.014);
@@ -1136,7 +1181,7 @@ const labs=ST.map(s=>{const el=document.createElement('div');el.className='lab';
 const pv=V(0,0,0);
 // en la vista lejana se priorizan las estructuras con avance en el período
 function labelList(w,h,max=40){const list=[];
- if(state.lab)for(const s of ST){pv.set(s.x,s.z+s.top+4,s.w);const d=pv.distanceTo(cam.position);pv.project(cam);if(pv.z>-1&&pv.z<1&&Math.abs(pv.x)<1.02&&Math.abs(pv.y)<1.02){const t=TS(s);list.push([d*(t&&t.per&&hlOn()?.3:1),s,(pv.x+1)/2*w,(1-pv.y)/2*h]);}}
+ if(state.lab)for(const s of ST){if(s.i!==state.sel&&!shown(s))continue;pv.set(s.x,s.z+s.top+4,s.w);const d=pv.distanceTo(cam.position);pv.project(cam);if(pv.z>-1&&pv.z<1&&Math.abs(pv.x)<1.02&&Math.abs(pv.y)<1.02){const t=TS(s);list.push([d*(t&&t.per&&hlOn()?.3:1),s,(pv.x+1)/2*w,(1-pv.y)/2*h]);}}
  list.sort((a,b)=>a[0]-b[0]);const out=[],placed=[];
  for(const[d,s,x,y]of list){const me=s.i===state.sel;if(out.length>=max&&!me)continue;if(placed.some(([px,py])=>Math.abs(px-x)<46&&Math.abs(py-y)<16)&&!me)continue;placed.push([x,y]);out.push([s,x,y]);}
  return out;}
@@ -1149,7 +1194,7 @@ function drawLabels(){const w=view.clientWidth,h=view.clientHeight,show=new Set(
 let downAt=null;
 cv.addEventListener('pointerdown',e=>{downAt=ptrs.size?null:[e.clientX,e.clientY,performance.now()];},true);
 function pick(cx,cy){const r=cv.getBoundingClientRect(),x=cx-r.left,y=cy-r.top,w=r.width,h=r.height;let best=null,bd=24;
- for(const s of ST){const P=V(s.x,s.z,s.w).project(cam),Q=V(s.x,s.z+s.top,s.w).project(cam);if(P.z>1||Q.z>1||P.z<-1||Q.z<-1)continue;
+ for(const s of ST){if(!shown(s))continue;const P=V(s.x,s.z,s.w).project(cam),Q=V(s.x,s.z+s.top,s.w).project(cam);if(P.z>1||Q.z>1||P.z<-1||Q.z<-1)continue;
   const ax=(P.x+1)/2*w,ay=(1-P.y)/2*h,bx=(Q.x+1)/2*w,by=(1-Q.y)/2*h,vx=bx-ax,vy=by-ay,L2=vx*vx+vy*vy,tt=L2>0?Math.max(0,Math.min(1,((x-ax)*vx+(y-ay)*vy)/L2)):0,dd=Math.hypot(x-ax-vx*tt,y-ay-vy*tt);
   if(dd<bd){bd=dd;best=s;}}
  return best;}
@@ -1166,6 +1211,7 @@ function info(){const s=ST[state.sel],t=s.t,dl=document.getElementById('read');
  const rows=[['Progresiva',fmt(Math.max(0,s.km)/1000,3)+' km'],['Este / Norte',fmt(s.E,1)+' / '+fmt(s.N,1)],['Cota terreno',fmt(s.z,1)+' m s.n.m.'],['Altura total',fmt(s.top,2)+' m']];
  if(s.tipo!=='ML'&&!t.zc)rows.push(['Base',s.base==null?'—':sg(s.base)],['Patas 1 · 2 · 3 · 4',s.legs.map(sg).join(' · ')]);
  if(t.zc){const L=ZCLEGS[s.n];rows.push(['Patas A · B · C · D',[L[3],L[0],L[1],L[2]].map(v=>v?'+'+v+' m':'0 m').join(' · ')],['Acero (lista L0004)',(L.some(v=>v)?'≈ ':'')+fmt(ZCW[s.n],1)+' t']);}
+ if(s.g.tr)rows.push(['Transposición','Anclaje en ambas caras; los puentes cambian cada fase de nivel']);
  rows.push(['Vano atrás',vb!=null?fmt(vb,1)+' m':'—'],['Vano adelante',va!=null?fmt(va,1)+' m':'—']);
  dl.replaceChildren();rows.forEach(([a,b])=>{const d=document.createElement('dt');d.textContent=a;const e=document.createElement('dd');e.textContent=b;dl.append(d,e);});document.getElementById('srcTxt').textContent='Geometría: '+t.src+'.';
  estSel.value=String(state.sel);pgEst();}
@@ -1201,12 +1247,11 @@ function keyBox(){const k=document.getElementById('key');
   ${sw(STEEL)}<span>Ejecutado y programado</span><span></span>
   ${sw(PCOL.ade)}<span>Adelanto: ejecutado antes de lo programado</span><span></span>
   ${sw(PCOL.atr,'opacity:.5')}<span>Atraso: programado y no ejecutado</span><span></span>
-  ${sw(PCOL.ghost,'opacity:.5;outline:1px dashed '+PCOL.ghost+';outline-offset:-1px')}<span>Ni ejecutado ni programado</span><span></span>
   <span class="kh">Estructuras</span>
   ${['ade','ok','lev','atr'].map(x=>dot(DEVCOL[x],true)+`<span>${DEVTXT[x]}</span><span>${cnt[x]}</span>`).join('')}
   ${dot(DEVCOL.fut,false)}<span>${DEVTXT.fut}</span><span>${cnt.fut}</span>
   ${dot(DEVCOL.np,false)}<span>${DEVTXT.np}</span><span>${cnt.np}</span>
-  <span class="kn">Programado ${PG.plan==='vig'?'según el programa vigente':'según la línea base'} de los programas de cada contratista cargados en la web, al ${fD(PG.d.hasta)}. Cada tarea se reparte en orden entre las estructuras o vanos que abarca; una actividad sin tarea en los programas cuenta como al día. La desviación de cada estructura usa los pesos de etapa del sector.</span>`;return;}
+  <span class="kn">Programado ${PG.plan==='vig'?'según el programa vigente':'según la línea base'} de los programas de cada contratista cargados en la web, al ${fD(PG.d.hasta)}. Cada tarea se reparte en orden entre las estructuras o vanos que abarca; una actividad sin tarea en los programas cuenta como al día. La desviación de cada estructura usa los pesos de etapa del sector. Lo que no está ejecutado ni programado no se dibuja.</span>`;return;}
  const cnt={sin:0,pre:0,fun:0,funT:0,mon:0,ter:0};let per=0;for(const s of ST){if(s.tipo==='ML')continue;const t=TS(s);cnt[t.st[1]]++;if(t.per)per++;}
  let vt=0,vp=0,vs=0,vper=0;for(const[,r]of PG.van){const c=['c1a','c1b','c1c','c2a','c2b','c2c'].map(f=>r.a[f]||0);if(c.every(x=>x>=99.95))vt++;else if(c.some(x=>x>0))vp++;else vs++;if(VAN_F.some(f=>(r.a[f]||0)>(r.b[f]||0)+.05))vper++;}
  let nd=0;const seen=new Set();for(const ch of[cA,cB])for(let i=0;i<ch.length-1;i++){const q=pk(ch[i],ch[i+1]);if(seen.has(q))continue;seen.add(q);if(!vanRec(ch[i],ch[i+1]))nd++;}
@@ -1215,18 +1260,17 @@ function keyBox(){const k=document.getElementById('key');
  k.innerHTML=`<span class="kh">En el modelo</span>
   ${sw(ex)}<span>${per0?'Ejecutado antes del período':'Ejecutado'}</span><span></span>
   ${hlOn()?sw(PCOL.or)+'<span>Ejecutado en el período</span><span></span>':''}
-  ${sw(PCOL.ghost,'opacity:.5;outline:1px dashed '+PCOL.ghost+';outline-offset:-1px')}<span>Por ejecutar</span><span></span>
   ${sw(per0?PCOL.dim:PCOL.conc)}<span>Fundación</span><span></span>
   ${sw(PCOL.pil,'height:3px')}<span>Cable piloto</span><span></span>
   <span class="kh">Estructuras</span>
-  ${['sin','pre','fun','funT','mon','ter'].map(st=>dot(MKCOL[st],st==='funT'||st==='ter')+`<span>${STG_TXT[st]}</span><span>${cnt[st]}</span>`).join('')}
+  ${['sin','pre','fun','funT','mon','ter'].map(st=>(st==='sin'?'<i></i>':dot(MKCOL[st],st==='funT'||st==='ter'))+`<span>${STG_TXT[st]}${st==='sin'?' (no se muestran)':''}</span><span>${cnt[st]}</span>`).join('')}
   ${dot(PCOL.or,false)}<span>Con avance en el período</span><span>${per}</span>
   <span class="kh">Vanos</span>
   ${sw(isDark()?PCOL.condD:PCOL.cond,'height:3px')}<span>6 fases tendidas</span><span>${vt}</span>
   ${sw(isDark()?PCOL.condD:PCOL.cond,'height:3px;opacity:.45')}<span>Tendido parcial</span><span>${vp}</span>
-  ${sw(PCOL.ghost,'height:3px;opacity:.6')}<span>Sin conductor</span><span>${vs}</span>
+  <i></i><span>Sin conductor (no se muestran)</span><span>${vs}</span>
   ${sw(PCOL.or,'height:3px')}<span>Con avance en el período</span><span>${vper}</span>
-  <span class="kn">Puntos de colores en la vista lejana; al acercarse se ve cada torre. ${nd?`${nd} vanos sin registro en la web (180–1CA/1CB y 4CA/4CB–181) se muestran por ejecutar.`:''}</span>`;}
+  <span class="kn">Solo se dibuja lo ejecutado. Puntos de colores en la vista lejana; al acercarse se ve cada torre. ${nd?`${nd} vanos sin registro en la web (180–1CA/1CB y 4CA/4CB–181) no se dibujan.`:''}</span>`;}
 function select(i,fly=true){state.sel=Math.max(0,Math.min(ST.length-1,i));lodC=null;lodKey='';info();buildNear();if(fly)frame();}
 estSel.addEventListener('change',()=>select(+estSel.value));
 document.getElementById('prev').addEventListener('click',()=>select(state.sel-1));
@@ -1364,9 +1408,9 @@ function composeImage(W,H,opt={}){const pr=renderer.getPixelRatio(),w0=view.clie
   x.fillStyle=ink;x.font=F3;x.fillText(l3,46,150);x.fillStyle=l3c;x.font=F3b;x.fillText(l3b,46+w3,150);
   x.fillStyle=ink2;x.font=F2;if(l4)x.fillText(l4,46,186);if(l5)x.fillText(l5,46,218);
   // leyenda
-  const items=plan?[[STEEL,'Ejecutado y programado','sw'],[PCOL.ade,'Adelanto','sw'],[PCOL.atr,'Atraso: programado y no ejecutado','gr'],[PCOL.ghost,'Ni ejecutado ni programado','gh']]
-   :[[PG.modo==='per'?PCOL.dim:STEEL,PG.modo==='per'?'Ejecutado antes del período':'Ejecutado','sw'],...(hlOn()?[[PCOL.or,d.anim?'Ejecutado en la semana':'Ejecutado en el período','sw']]:[]),[PCOL.ghost,'Por ejecutar','gh'],[PCOL.conc,'Fundación','sw'],[PCOL.pil,'Cable piloto','ln']];
-  const marks=o>.01?(plan?['ade','ok','lev','atr'].map(k=>[DEVCOL[k],DEVTXT[k],'dot']):['sin','pre','fun','funT','mon','ter'].map(st=>[MKCOL[st],STG_TXT[st],st==='funT'||st==='ter'?'dot':'ring']).concat(hlOn()?[[PCOL.or,'Con avance en el período','ring']]:[])):[];
+  const items=plan?[[STEEL,'Ejecutado y programado','sw'],[PCOL.ade,'Adelanto','sw'],[PCOL.atr,'Atraso: programado y no ejecutado','gr']]
+   :[[PG.modo==='per'?PCOL.dim:STEEL,PG.modo==='per'?'Ejecutado antes del período':'Ejecutado','sw'],...(hlOn()?[[PCOL.or,d.anim?'Ejecutado en la semana':'Ejecutado en el período','sw']]:[]),[PCOL.conc,'Fundación','sw'],[PCOL.pil,'Cable piloto','ln']];
+  const marks=o>.01?(plan?['ade','ok','lev','atr'].map(k=>[DEVCOL[k],DEVTXT[k],'dot']):['pre','fun','funT','mon','ter'].map(st=>[MKCOL[st],STG_TXT[st],st==='funT'||st==='ter'?'dot':'ring']).concat(hlOn()?[[PCOL.or,'Con avance en el período','ring']]:[])):[];
   const rows=Math.max(items.length,marks.length),LW=marks.length?(plan?760:640):(plan?420:330),LH=26+rows*30+10,LX=24,LY=Hd-24-LH;
   x.fillStyle=panel;rrect(x,LX,LY,LW,LH,10);x.fill();x.strokeStyle=line;x.stroke();x.font='500 19px Barlow, sans-serif';x.textBaseline='middle';
   const drawItem=(X,Y,[col,txt,kind])=>{if(kind==='sw'){x.fillStyle=col;x.fillRect(X,Y-8,26,16);}else if(kind==='gh'||kind==='gr'){x.globalAlpha=.45;x.fillStyle=col;x.fillRect(X,Y-8,26,16);x.globalAlpha=1;x.setLineDash([4,3]);x.strokeStyle=col;x.strokeRect(X+.5,Y-7.5,25,15);x.setLineDash([]);}
@@ -1457,7 +1501,7 @@ function recDraw(){const r=AN.rec;if(!r)return;const x=r.x,src=renderer.domEleme
  const f=AN.frames&&AN.frames[AN.i];if(!f)return;const g=AN.i>0?AN.frames[AN.i-1]:null;
  x.fillStyle=panel;x.fillRect(16,16,460,104);x.fillStyle=ink;x.font='700 22px "Barlow Semi Condensed", sans-serif';x.textBaseline='alphabetic';x.fillText('LAT 2×500 kV Tineo – Nueva Ancud · Avance',30,46);
  x.font='700 30px "Barlow Semi Condensed", sans-serif';x.fillText(`Semana al ${fD(f.d)}`,30,84);x.font='600 20px Barlow, sans-serif';x.fillStyle=ink2;x.fillText(`Línea y cruce ${ff(f.k)} %`+(g?`  (+${ff(Math.max(0,f.k-g.k))} pp)`:''),30,110);
- x.fillStyle=panel;x.fillRect(16,r.H-52,500,36);x.font='500 15px Barlow, sans-serif';x.textBaseline='middle';const it=[[STEEL,'Ejecutado'],[PCOL.or,'Ejecutado en la semana'],[PCOL.ghost,'Por ejecutar']];let X=28;
+ x.font='500 15px Barlow, sans-serif';x.textBaseline='middle';const it=[[STEEL,'Ejecutado'],[PCOL.or,'Ejecutado en la semana']];x.fillStyle=panel;x.fillRect(16,r.H-52,it.reduce((w,[,t])=>w+46+x.measureText(t).width,12),36);let X=28;
  for(const[c,t]of it){x.fillStyle=c;x.fillRect(X,r.H-41,18,14);x.fillStyle=ink;x.fillText(t,X+24,r.H-33);X+=24+x.measureText(t).width+22;}}
 /* ---------- datos de demostración (sin la web): frentes inventados para revisar el modelo ---------- */
 const isoD=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
