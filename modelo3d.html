@@ -32,10 +32,10 @@ h1,h2,h3{font-family:var(--f-disp);margin:0;text-wrap:balance}
 .tools{position:absolute;right:12px;top:12px;display:flex;gap:6px}
 .views{position:absolute;left:12px;bottom:12px;display:flex;gap:6px;flex-wrap:wrap;max-width:calc(100% - 24px)}
 .hint{position:absolute;right:12px;top:60px;max-width:300px;text-align:right;font-size:12px;color:var(--mute);background:color-mix(in srgb,var(--panel) 80%,transparent);padding:3px 8px;border-radius:4px;pointer-events:none}
-.busy,.nodata{position:absolute;inset:0;display:grid;place-items:center;font-weight:600;color:var(--mute);text-align:center;padding:24px}
+.busy,.nodata{position:absolute;inset:0;display:grid;place-items:center;font-weight:600;color:var(--mute);text-align:center;padding:24px;z-index:6}
 .nodata>div{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:18px 20px;max-width:440px;color:var(--ink);font-weight:400;box-shadow:0 4px 24px rgba(20,33,43,.12)}
 .nodata p{margin:0 0 12px}
-.toast{position:absolute;left:50%;top:60px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 14px;border-radius:6px;font-size:14px;pointer-events:none;opacity:0;transition:opacity .25s}
+.toast{position:absolute;left:50%;top:60px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 14px;border-radius:6px;font-size:14px;pointer-events:none;opacity:0;transition:opacity .25s;z-index:7}
 .toast.on{opacity:1}
 button,select,input[type=search]{font:inherit;font-size:14px;min-height:36px;padding:0 12px;border-radius:6px;border:1px solid var(--line2);background:var(--panel);color:var(--ink);cursor:pointer}
 .views button,.tools button{min-height:38px;box-shadow:0 1px 3px rgba(20,33,43,.12)}
@@ -43,7 +43,7 @@ button:hover{border-color:var(--ink2)}
 input[type=search]{cursor:text;width:100%}
 button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
-.btn{font-weight:600}
+.btn{font-weight:600}.btn:disabled{opacity:.45;cursor:not-allowed}
 .btn.pri{background:var(--accent);border-color:var(--accent);color:#fff}
 aside{background:var(--panel);border-left:1px solid var(--line);padding:14px 16px 18px;display:flex;flex-direction:column;gap:14px;overflow:auto}
 .eyebrow,.lbl{font-family:var(--f-disp);font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.08em;color:var(--mute);display:block;margin-bottom:5px}
@@ -120,14 +120,19 @@ summary{cursor:pointer;font-family:var(--f-disp);font-weight:600;font-size:14px;
 <button data-v="isla" aria-pressed="false">Isla</button>
 <button data-v="periodo" aria-pressed="false" title="Encuadra las estructuras y vanos con avance en el período">Frente del período</button>
 <button data-v="torre" aria-pressed="false" title="Acerca la estructura elegida">Estructura</button>
+<button data-v="se" aria-pressed="false" title="Patio de la S/E Tineo con los paños Ancud 1 y Ancud 2 y su avance">S/E Tineo</button>
 </div>
-<div class="hint">Arrastra: girar · rueda: zoom · Shift + arrastre: mover · toca una torre para ver su avance</div>
+<div class="hint">Arrastra: girar · rueda: zoom · Shift + arrastre: mover · toca una torre o el patio de la S/E para ver su avance</div>
 <div class="nodata" id="nodata" hidden></div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 </div>
 <aside>
 <div class="kpi" id="pgKpi"><span class="eyebrow">Avance 3D · LAT 2×500 kV Tineo – Nueva Ancud</span><div class="muted small">Sin datos de avance todavía.</div></div>
 <div>
+<span class="lbl">Mostrar</span>
+<div class="seg" id="pgFull" role="group" aria-label="Mostrar"><button data-f="0" aria-pressed="true" title="Solo lo ejecutado según los registros de la web; lo del período en naranjo">Según avance</button><button data-f="1" aria-pressed="false" title="Toda la línea, el cruce y la S/E Tineo según diseño, sin filtro de avance">Modelo completo</button></div>
+</div>
+<div id="pgVista">
 <span class="lbl">Vista</span>
 <div class="seg seg3" id="pgModo" role="group" aria-label="Vista"><button data-m="acum" aria-pressed="true" title="Todo lo ejecutado a la fecha de corte">Acumulado</button><button data-m="per" aria-pressed="false" title="Solo lo ejecutado en el período; lo anterior queda en gris claro">Período</button><button data-m="plan" aria-pressed="false" title="Lo ejecutado contra lo programado a la fecha de corte">Vs. programa</button></div>
 <label class="chk" id="pgHlL" style="margin-top:6px"><input type="checkbox" id="pgHl" checked> Resaltar en naranjo lo del período</label>
@@ -154,8 +159,9 @@ summary{cursor:pointer;font-family:var(--f-disp);font-weight:600;font-size:14px;
 <label class="chk"><input type="checkbox" id="cCorr" checked> Entorno: terreno, mar, ortofoto y vegetación</label>
 <label class="chk"><input type="checkbox" id="cLab" checked> Números de estructura</label>
 <label class="chk"><input type="checkbox" id="cPaint" checked> Pintura de balizaje de las torres del cruce</label>
+<label class="chk"><input type="checkbox" id="cFas" checked> Números de fase al acercarse a la estructura elegida</label>
 <label class="chk"><input type="checkbox" id="cC1" checked> Circuito 1 a la derecha, mirando hacia Ancud</label>
-<p class="src" style="margin-top:4px">El circuito 1 se dibuja a la derecha como en el pictograma de la web. Si en terreno es al revés, desmarca la casilla: queda guardado en este navegador.</p>
+<p class="src" style="margin-top:4px">El circuito 1 se dibuja a la derecha, como en el pictograma de la web y en el plano de secuencia de fases 04-LT-PL-0003 rev. 3 (C1 a la derecha mirando hacia Ancud). Esta casilla solo cambia a qué lado se aplica el avance del «circuito 1»; los números de fase siguen el plano. Si en terreno es al revés, desmarca la casilla: queda guardado en este navegador.</p>
 <div class="seg" id="cmode" hidden><button data-c="acero" aria-pressed="true">Acero</button><button data-c="tipo" aria-pressed="false">Tipo</button></div>
 </div>
 </details>
@@ -182,11 +188,11 @@ const AD70={pata0:5.2,base0:10.65,K:.126,body:[[0,3.65],[14,1.5],[24.2,1.28],[34
  peak:{u0:36,u1:41.85,w0:1.05,w1:.5,gw:4.0}};
 const scaleType=(t,k)=>({pata0:t.pata0*k,base0:t.base0*k,K:t.K,body:t.body.map(([u,w])=>[u*k,w*Math.min(k,1.15)]),arms:t.arms.map(a=>({...a,u:a.u*k,L:a.L*k,d:a.d*k})),peak:{...t.peak,u0:t.peak.u0*k,u1:t.peak.u1*k,gw:t.peak.gw*k}});
 // T500.1M (Base +0, 56,0 m): patas 7,11 m, base 11,0 m, fuste recto hasta la cúspide; crucetas anchas con cordón inclinado ('beam'),
-// conductores anclados a ±6,45 m (ph) en ambas caras; tr = estructura de transposición
-const T5={tr:1,pata0:7.11,base0:11.0,K:.1138,body:[[0,2.248],[31.82,1.246]],
- arms:[{u:3.90,d:-3.90,L:13.13,e:-.60,we:1.0,shape:'beam',str:'A',ph:6.45},{u:15.90,d:3.00,L:6.30,shape:'tri',str:'A',ph:6.45},{u:27.91,d:3.91,L:13.13,e:.60,we:1.0,shape:'beam',str:'A',ph:6.45}],
- peak:{u0:31.82,u1:37.91,w0:1.246,w1:.12,gw:0}};
-const TYPES={
+    // conductores anclados a ±6,45 m (ph) en ambas caras; tr = estructura de transposición
+    const T5={tr:1,pata0:7.11,base0:11.0,K:.1138,body:[[0,2.248],[31.82,1.246]],
+     arms:[{u:3.90,d:-3.90,L:13.13,e:-.60,we:1.0,shape:'beam',str:'A',ph:6.45},{u:15.90,d:3.00,L:6.30,shape:'tri',str:'A',ph:6.45},{u:27.91,d:3.91,L:13.13,e:.60,we:1.0,shape:'beam',str:'A',ph:6.45}],
+     peak:{u0:31.82,u1:37.91,w0:1.246,w1:.12,gw:0}};
+    const TYPES={
  '50ADV.1M':{name:'50ADV.1M',uso:'Suspensión',col:'#2c6e8f',src:'As built, láminas 1 y 2',g:ADV},
  '50AD1V':{name:'50AD1V',uso:'Suspensión',col:'#5aa7c9',approx:1,src:'Aproximada: silueta de la 50ADV.1M',g:ADV},
  '50AD7':{name:'50AD7',uso:'Suspensión',col:'#7fb069',src:'Plano de montaje ENDESA T-452-214',g:{pata0:4.4,base0:11.48,K:.1065,body:[[0,2.865],[13.94,1.275],[23.19,1.11],[32.44,.96],[34.19,.95]],
@@ -198,7 +204,7 @@ const TYPES={
  '22A.4C':{name:'22A.4C',uso:'Anclaje',col:'#6d4c41',approx:1,src:'Aproximada: silueta genérica 43,7 m',g:null},
  '22R_4C':{name:'22R.4C',uso:'Anclaje',col:'#8d6e63',approx:1,src:'Aproximada: silueta genérica 43,7 m',g:null},
  '22RD20.3':{name:'22RD20.3',uso:'Anclaje / remate',col:'#a1887f',approx:1,src:'Aproximada: silueta genérica 43,7 m',g:null},
- 'Anclaje':{name:'JK-34',uso:'Anclaje cruce Chacao',col:'#d4a017',approx:1,src:'Aproximada: altura 66,0 m del plano del cruce',g:scaleType(AD70,66/57.7)},
+ 'Anclaje':{name:'Anclaje de cruce',uso:'Anclaje simple circuito, cruce Chacao',col:'#d4a017',src:'Plano de diseño STN4324-J-TIEACD-41-ES-PL-0001-L0001 rev. 1, torre de anclaje del cruce (vistas transversal y longitudinal, barras del DWG)',g:null},
  'ZC-244':{name:'ZC-244',uso:'Suspensión de cruce Chacao',col:'#c8372d',zc:1,src:'Plano de diseño 40-ES-PL-0001 (vectorial), pintura L0005 y patas L0004',g:{pata0:0,base0:0,K:0,body:[[0,25.819],[83.51,15.805],[171.71,7.202],[238.01,3.009],[268.21,3.009]],arms:[],peak:{u0:268.21,u1:268.21,w0:3.009,w1:3.009,gw:0}}},
  'ML':{name:'Marco de línea',uso:'Pórtico S/E',col:'#55656d',approx:1,src:'Pórtico esquemático de la subestación',g:null}};
 TYPES['22A.4C'].g={pata0:6.0,base0:9.3,K:.16,body:[[0,3.56],[7.7,2.33],[25.7,1.6],[36.7,1.25],[38.45,1.25]],arms:[{u:7.7,L:5.5,d:1.6,shape:'tri',str:'A'},{u:13.2,L:6.0,d:1.6,shape:'tri',str:'A'},{u:18.7,L:5.5,d:1.6,shape:'tri',str:'A'},{u:25.7,L:5.0,d:1.6,shape:'tri',str:'A'},{u:31.2,L:5.5,d:1.6,shape:'tri',str:'A'},{u:36.7,L:5.0,d:1.6,shape:'tri',str:'A'}],peak:{u0:38.45,u1:41.7,w0:1.25,w1:1.0,gw:2.5}};TYPES['22R_4C'].g={pata0:5.5,base0:13.0,K:.13,body:[[0,3.6],[8.5,2.6],[29.2,1.6],[41.95,1.1]],arms:[{u:8.5,L:5.5,d:1.6,shape:'tri',str:'A'},{u:15.4,L:6.0,d:1.6,shape:'tri',str:'A'},{u:22.3,L:5.5,d:1.6,shape:'tri',str:'A'},{u:29.2,L:5.0,d:1.6,shape:'tri',str:'A'},{u:34.7,L:5.5,d:1.6,shape:'tri',str:'A'},{u:40.2,L:5.0,d:1.6,shape:'tri',str:'A'}],peak:{u0:41.95,u1:45.2,w0:1.1,w1:1.0,gw:2.35}};TYPES['22RD20.3'].g={pata0:5.0,base0:13.2,K:.163,body:[[0,2.55],[5.8,1.6],[12.3,1.4],[18.8,1.2],[20.5,1.14]],arms:[{u:5.8,L:5.77,d:1.7,shape:'tri',str:'A'},{u:12.3,L:6.37,d:1.7,shape:'tri',str:'A'},{u:18.8,L:5.17,d:1.7,shape:'tri',str:'A'}],peak:{u0:20.5,u1:27.75,w0:1.14,w1:.1,gw:0}};
@@ -222,7 +228,102 @@ function zcMembers(s){const M=[],legs=ZCLEGS[s.n]||[0,0,0,0];
  s.feet=ZSG.map(([sx,sz],k)=>{const f=-legs[k],w=zcHW(f);return V(sx*w,f,sz*w)});return M;}
 function zcSplit(a,b){const out=[],ts=[];for(let k=1;k<9;k++){const y=k*ZCBAND;if((a.y-y)*(b.y-y)<0)ts.push((y-a.y)/(b.y-a.y));}ts.sort((u,v)=>u-v);
  let p=a.clone();for(const t of ts){const q=a.clone().lerp(b,t);out.push([p,q]);p=q;}out.push([p,b.clone()]);return out;}
+/* ---------- anclajes del cruce (1CA, 1CB, 4CA y 4CB) ----------
+   Torre de anclaje de simple circuito del plano de diseño STN4324-J-TIEACD-41-ES-PL-0001-L0001 rev. 1 («The anchor tower for Chacao
+   crossing», vistas transversal y longitudinal 1:100; nudos y barras tomados del DWG). 66,5 m con pata 0: fuste cuadrado de 2,5 m en la
+   cima que abre a 6,7 m a los 31,0 m; desde ahí 0,16 m/m por lado en la cara transversal y 0,26 m/m en la longitudinal (16,62 × 22,82 m
+   en el terreno con pata 0; las patas +1 a +5 m siguen la misma pendiente). Brazos de un solo lado, con el cordón inferior horizontal y
+   el ancho del fuste: superior (56,0 m, punta a 11,8 m del eje) e inferior (34,0 m, 14,5 m) hacia el otro anclaje, medio (45,0 m, 12,5 m)
+   hacia afuera. Conductores amarrados al cordón inferior a 4,7, 5,5 y 6,0 m del eje (nudos 500, 1111 y 1780: cadena triple del lado
+   del cruce y doble del lado de la línea), puentes colgados de la punta (nudos 400/402, 1191/1193 y 1700/1702) y OPGW en la cima
+   (nudos 30 y 32). */
+const JKA={"S":{"s":[[[1.68,59.2],[4.2,58.4]],[[1.87,56.0],[4.2,56.0]],[[1.87,56.0],[4.2,58.4]],[[4.2,56.0],[4.2,57.2]],[[4.2,56.0],[4.7,56.0]],[[4.2,57.2],[4.2,58.4]],[[4.2,57.2],[4.7,56.0]],[[4.2,57.2],[4.7,58.25]],[[4.2,57.2],[5.2,57.04]],[[4.2,58.4],[4.7,58.25]],[[4.7,56.0],[5.2,56.0]],[[4.7,56.0],[5.2,57.04]],[[4.7,58.25],[5.2,57.04]],[[4.7,58.25],[5.2,58.09]],[[5.2,56.0],[5.2,57.04]],[[5.2,56.0],[7.4,56.0]],[[5.2,56.0],[7.4,57.39]],[[5.2,57.04],[5.2,58.09]],[[5.2,58.09],[7.4,57.39]],[[7.4,56.0],[7.4,57.39]],[[7.4,56.0],[9.6,56.0]],[[7.4,56.0],[9.6,56.7]],[[7.4,57.39],[9.6,56.7]],[[9.6,56.0],[9.6,56.7]],[[9.6,56.0],[11.8,56.0]],[[9.6,56.7],[11.8,56.0]]],"a":[[[3.04,57.2],[4.2,56.0]],[[6.3,56.0],[6.3,56.7]],[[6.3,56.7],[7.4,56.0]],[[8.5,56.0],[8.5,56.35]],[[8.5,56.35],[9.6,56.0]],[[9.6,56.0],[10.7,56.35]],[[10.7,56.0],[10.7,56.35]]]},"M":{"s":[[[2.31,48.6],[5.0,47.65]],[[2.52,45.0],[5.0,45.0]],[[2.52,45.0],[5.0,47.65]],[[5.0,45.0],[5.0,46.32]],[[5.0,45.0],[5.5,45.0]],[[5.0,46.32],[5.0,47.65]],[[5.0,46.32],[5.5,45.0]],[[5.0,46.32],[5.5,47.47]],[[5.0,46.32],[6.0,46.15]],[[5.0,47.65],[5.5,47.47]],[[5.5,45.0],[6.0,45.0]],[[5.5,45.0],[6.0,46.15]],[[5.5,47.47],[6.0,46.15]],[[5.5,47.47],[6.0,47.3]],[[6.0,45.0],[6.0,46.15]],[[6.0,45.0],[8.17,45.0]],[[6.0,45.0],[8.17,46.53]],[[6.0,46.15],[6.0,47.3]],[[6.0,47.3],[8.17,46.53]],[[8.17,45.0],[8.17,46.53]],[[8.17,45.0],[10.33,45.0]],[[8.17,45.0],[10.33,45.77]],[[8.17,46.53],[10.33,45.77]],[[10.33,45.0],[10.33,45.77]],[[10.33,45.0],[12.5,45.0]],[[10.33,45.77],[12.5,45.0]]],"a":[[[3.76,46.32],[5.0,45.0]],[[7.08,45.0],[7.08,45.77]],[[7.08,45.77],[8.17,45.0]],[[9.25,45.0],[9.25,45.38]],[[9.25,45.38],[10.33,45.0]],[[10.33,45.0],[11.42,45.38]],[[11.42,45.0],[11.42,45.38]]]},"I":{"s":[[[2.94,37.9],[5.5,37.04]],[[3.17,34.0],[5.5,34.0]],[[3.17,34.0],[5.5,37.04]],[[5.5,34.0],[5.5,35.01]],[[5.5,34.0],[6.0,34.0]],[[5.5,35.01],[5.5,36.02]],[[5.5,35.01],[6.0,34.0]],[[5.5,35.01],[6.5,34.9]],[[5.5,35.01],[6.5,35.8]],[[5.5,36.02],[5.5,37.04]],[[5.5,36.02],[6.0,36.87]],[[5.5,36.02],[6.5,34.9]],[[5.5,36.02],[6.5,35.8]],[[5.5,37.04],[6.0,36.87]],[[6.0,34.0],[6.5,34.0]],[[6.0,34.0],[6.5,34.9]],[[6.0,36.87],[6.5,35.8]],[[6.0,36.87],[6.5,36.7]],[[6.5,34.0],[6.5,34.9]],[[6.5,34.0],[9.17,34.0]],[[6.5,34.0],[9.17,35.8]],[[6.5,34.9],[6.5,35.8]],[[6.5,35.8],[6.5,36.7]],[[6.5,36.7],[9.17,35.8]],[[9.17,34.0],[9.17,35.8]],[[9.17,34.0],[11.83,34.0]],[[9.17,34.0],[11.83,34.9]],[[9.17,35.8],[11.83,34.9]],[[11.83,34.0],[11.83,34.9]],[[11.83,34.0],[14.5,34.0]],[[11.83,34.9],[14.5,34.0]]],"a":[[[4.34,35.52],[5.5,34.0]],[[7.83,34.0],[7.83,34.9]],[[7.83,34.9],[9.17,34.0]],[[10.5,34.0],[10.5,34.45]],[[10.5,34.45],[11.83,34.0]],[[11.83,34.0],[13.17,34.45]],[[13.17,34.0],[13.17,34.45]]]}};
+// brazos en orden de conductor (p = 0 inferior, 1 medio, 2 superior): cota del cordón inferior (y0) y del superior en el fuste (y1),
+// ancho del fuste en y0 y en y1, punta, amarre del conductor y lado (io = 1 hacia el otro anclaje, −1 hacia afuera)
+const JKARM=[{k:'I',y0:34.0,y1:37.9,xb0:3.17,xb1:2.94,xt:14.5,xc:6.0,io:1},{k:'M',y0:45.0,y1:48.6,xb0:2.52,xb1:2.31,xt:12.5,xc:5.5,io:-1},{k:'S',y0:56.0,y1:59.2,xb0:1.87,xb1:1.68,xt:11.8,xc:4.7,io:1}];
+// patas por esquina del modelo [(+x,+z), (−x,+z), (−x,−z), (+x,−z)]: configuración 1 del plano (1A, 1B y 4B: todas pata 0)
+// y configuración 2 (4A: A 0, B +4, C +5, D +3; C y D del lado de la línea, A y B del lado del cruce)
+const JKL={'4CA':[5,3,0,4]};
+const TRI0=[[-.2285,0],[.2285,0],[0,-.396]];
+// semiancho del fuste a la altura y: ax 0 = cara transversal (x), 1 = longitudinal (z)
+const jkH=(y,ax)=>y>=31?1.25+2.1*(66.5-y)/35.5:3.35+(ax?.26:.16)*(31-y);
+const JKG={jk:1,pata0:31,base0:0,K:.16,body:[[0,3.35],[35.5,1.25]],arms:JKARM.map(a=>({...a,u:a.y0-31,L:a.xt,d:a.y1-a.y0,str:'A'})),peak:{u0:35.5,u1:35.5,w0:1.25,w1:1.25,gw:0}};
+function jkMembers(s){const M=[],add=(a,b,r,part)=>{if(a.distanceToSquared(b)>1e-6)M.push([a,b,r,part||0]);},sd=s.cxs||1,legs=s.jkl||[0,0,0,0];
+ const SG=[[1,1],[-1,1],[-1,-1],[1,-1]],C=(k,y)=>V(SG[k][0]*jkH(y,0),y,SG[k][1]*jkH(y,1)),part=y=>y>31.01?3:1;
+ const LV=[66.5,64.8,62.0,59.2,56.0,52.3,48.6,45.0,41.5,37.9,34.0,31.0,28.0,22.0,15.5,11.0],HZ=[66.5,59.2,56.0,48.6,45.0,37.9,34.0,31.0,11.0];
+ // montantes de la cima al pie de cada esquina (pata 0 en y = 0; las extensiones +1 a +5 m bajan el pie)
+ const LC=[[],[],[],[]];s.feet=[];
+ for(let k=0;k<4;k++){const ys=[...LV,-(legs[k]||0)];for(let i=0;i<ys.length-1;i++){const a=C(k,ys[i+1]),b=C(k,ys[i]);add(a,b,ys[i]>31.01?.12:.155,ys[i+1]<11?0:part(ys[i]));LC[k].push([a,b]);}s.feet.push(C(k,ys[ys.length-1]));}
+ s.LC=LC;
+ // caras (frente +z, izquierda −x, atrás −z, derecha +x): punto a la fracción u ∈ [−1, 1] entre sus dos esquinas, a la altura y
+ for(const[kA,kB]of[[1,0],[2,1],[2,3],[3,0]]){const P=(u,y)=>C(kA,y).lerp(C(kB,y),(u+1)/2),r1=y=>y>31.01?.06:.075;
+  for(const y of HZ){const us=y===11||y===34||y===31?[-1,-.5,0,.5,1]:[-1,0,1];for(let i=0;i<us.length-1;i++)add(P(us[i],y),P(us[i+1],y),y===11||y===31?.075:.055,part(y));}
+  for(const u of[-1,1])add(P(0,66.5),P(u,64.8),.05,3);
+  // tramos en X, con las secundarias en rombo junto a cada montante
+  for(const[yt,yb]of[[64.8,62.0],[62.0,59.2],[59.2,56.0],[56.0,52.3],[52.3,48.6],[48.6,45.0],[45.0,41.5],[41.5,37.9],[28.0,22.0],[22.0,15.5]]){
+   const D1=[P(-1,yt),P(1,yb)],D2=[P(1,yt),P(-1,yb)],at=(d,t)=>d[0].clone().lerp(d[1],t);add(D1[0],D1[1],r1(yt),part(yt));add(D2[0],D2[1],r1(yt),part(yt));
+   for(const[u,da,db]of[[-1,D1,D2],[1,D2,D1]]){const m=P(u,(yt+yb)/2),p1=at(da,.25),p2=at(db,.75);add(m,p1,.035,part(yt));add(m,p2,.035,part(yt));add(p1,p2,.035,part(yt));}}
+  // V hacia el centro (37,9 → 34,0 y 15,5 → 11,0) y V invertidas desde el centro (34,0 → 31,0 y 31,0 → 28,0)
+  for(const[yt,yb,inv]of[[37.9,34.0,0],[34.0,31.0,1],[31.0,28.0,1],[15.5,11.0,0]])for(const u of[-1,1]){
+   const A=inv?P(0,yt):P(u,yt),B=inv?P(u,yb):P(0,yb),D=A.clone().lerp(B,.5);add(A,B,r1(yt),part(yt));
+   if(yt===37.9)add(D,P(u,yb),.035,3);
+   else if(inv){add(P(u,yt),D,.035,part(yt));add(P(u/2,yt),D,.035,part(yt));}
+   else{add(P(u,(yt+yb)/2),D,.035,1);add(D,P(u,yb),.035,1);}}
+  // tramo inferior: V invertida del centro de la cara a los dos pies, con las secundarias de la pata 0 llevadas a cada pata
+  for(const[u,k]of[[-1,kA],[1,kB]]){const A=P(u,11),B=P(0,11),F=s.feet[k],Q=(a,b,f)=>A.clone().multiplyScalar(a).addScaledVector(B,b).addScaledVector(F,f);
+   add(B,F,.085,0);const n1=Q(.5,.5,0),n2=Q(0,.5,.5),n3=Q(0,.75,.25),n4=Q(.75,0,.25),n5=Q(.5,.25,.25),n6=Q(.25,.5,.25),n7=Q(.5,0,.5),n8=Q(.25,.25,.5),n9=Q(0,.25,.75),n10=Q(.25,0,.75);
+   for(const[a,b]of[[A,n2],[n1,n2],[n1,n3],[n4,n5],[n5,n7],[n5,n8],[n3,n6],[n7,n9],[n7,n2],[n10,n9]])add(a,b,.04,0);}}
+ // diafragmas horizontales: rombo entre los centros de las cuatro caras
+ for(const y of HZ){const m=[V(0,y,jkH(y,1)),V(-jkH(y,0),y,0),V(0,y,-jkH(y,1)),V(jkH(y,0),y,0)];for(let i=0;i<4;i++)add(m[i],m[(i+1)%4],.045,part(y));}
+ // brazos: barras de la cara lateral del plano (cordones, montantes, diagonales y secundarias) en las dos caras, y planos inferior y superior en X
+ for(const a of JKARM){const sx=a.io>0?-sd:sd,w0=jkH(a.y0,1),D=JKA[a.k],yTop=x=>a.y1+(a.y0-a.y1)*(x-a.xb1)/(a.xt-a.xb1);
+  const N=(x,y,zs)=>{const b=x<=jkH(y,0)+.05;return V(sx*(b?jkH(y,0):x),y,zs*(b?jkH(y,1):w0));};
+  const ch=([x0,y0],[x1,y1])=>(Math.abs(y0-a.y0)<.02&&Math.abs(y1-a.y0)<.02)||(Math.abs(y0-yTop(x0))<.03&&Math.abs(y1-yTop(x1))<.03);
+  for(const zs of[1,-1]){for(const[p,q]of D.s)add(N(p[0],p[1],zs),N(q[0],q[1],zs),ch(p,q)?.095:.05,4);for(const[p,q]of D.a)add(N(p[0],p[1],zs),N(q[0],q[1],zs),.035,4);}
+  const xs=f=>[...new Set(D.s.flat().filter(f).map(p=>p[0]))].sort((u,v)=>u-v),bx=xs(([x,y])=>Math.abs(y-a.y0)<.02),tx=xs(([x,y])=>Math.abs(y-yTop(x))<.03);
+  bx.forEach((x,i)=>{if(!i)return;const x0=bx[i-1];add(N(x,a.y0,1),N(x,a.y0,-1),.045,4);add(N(x0,a.y0,1),N(x,a.y0,-1),.04,4);add(N(x0,a.y0,-1),N(x,a.y0,1),.04,4);});
+  tx.forEach((x,i)=>{if(!i)return;const x0=tx[i-1],y=yTop(x);if(x<a.xt-.05)add(N(x,y,1),N(x,y,-1),.045,4);add(N(x0,yTop(x0),1),N(x,y,-1),.04,4);add(N(x0,yTop(x0),-1),N(x,y,1),.04,4);});}
+ return M;}
+// puntos de amarre: conductor p en el brazo p (cara hacia el vano), triple con cadena más larga del lado del cruce; OPGW en la cima
+function jkAttach(s,side,dirSign){const sd=s.cxs||side,cr=dirSign===s.cxz;
+ return{ph:JKARM.map(a=>V((a.io>0?-sd:sd)*a.xc,a.y0-.35,dirSign*(jkH(a.y0,1)+(cr?6.3:5.6)))),gw:V(0,66.35,dirSign*2.25)};}
+// filas de la ficha del anclaje
+function jkRows(s){const L=s.jkl||[0,0,0,0],ab=s.cxz>0?[L[0],L[1],L[2],L[3]]:[L[2],L[3],L[0],L[1]],o=s.n.endsWith('A')?s.n.slice(0,-1)+'B':s.n.slice(0,-1)+'A';
+ return[['Patas A · B · C · D',ab.map(v=>'+'+v+' m').join(' · ')+' (configuración '+(L.some(v=>v)?2:1)+' del plano)'],['Base con pata 0','16,62 × 22,82 m (transversal × longitudinal)'],
+  ['Brazos','superior 56,0 m e inferior 34,0 m hacia '+o+' · medio 45,0 m hacia afuera'],['Cadenas de anclaje','triple del lado del cruce, doble del lado de la línea; puente colgado de la punta del brazo']];}
+// conjuntos del anclaje: cadenas de anclaje en las dos caras de cada brazo, puente con su cadena en V colgada de la punta, y OPGW anclado
+// en las dos caras de la cima con puente de puesta a tierra y amortiguadores. H trae las funciones de buildHW (en la web, con el avance t).
+function jkHW(s,H){const{put,string,rod,W,rq,atM,alongM,basisM,hang,det,t}=H,sd=s.cxs||1,cz=s.cxz||1;
+ const nV1=t?(t.v[1]>0?Math.max(1,Math.round(t.v[1]*3)):0):3,nV0=t?Math.round(t.v[0]*3):3;
+ JKARM.forEach((a,p)=>{if(p>=nV1)return;H.K(p>=nV0?(t&&t.v.mid||'p'):'b');
+  const sx=a.io>0?-sd:sd,x0=sx*a.xc,y0=a.y0-.35,w0=jkH(a.y0,1),DN=V(0,-1,0);
+  for(const z of[1,-1]){const cr=z===cz,Q=rq(s,z<0),out=W(s,x0,y0,z).sub(W(s,x0,y0,0)).normalize(),zb=z*w0,ox=cr?[-.5,0,.5]:[-.25,.25],Ls=cr?6.0:5.26;
+   for(const o of ox){put('link',alongM(W(s,x0+o,a.y0-.05,zb),DN));rod(W(s,x0+o,a.y0-.1,zb),W(s,x0+o,y0,zb+z*.3),.016);}
+   rod(W(s,x0+ox[0]-.08,y0,zb+z*.32),W(s,x0+ox[ox.length-1]+.08,y0,zb+z*.32),.035);put('horn',basisM(W(s,x0,y0+.02,zb+z*.6),out,UP));
+   for(const o of ox)string(W(s,x0+o,y0,zb+z*.72),W(s,x0+o,y0,zb+z*(Ls-.6)),cr?31:26,det);
+   rod(W(s,x0+ox[0]-.08,y0,zb+z*(Ls-.55)),W(s,x0+ox[ox.length-1]+.08,y0,zb+z*(Ls-.55)),.035);put('shr',atM(W(s,x0,y0+.42,zb+z*(Ls-.85)),Q));
+   for(const[dx,dy]of cr?TRI0:QUAD0){rod(W(s,x0+dx*.4,y0,zb+z*(Ls-.52)),W(s,x0+dx,y0+dy,zb+z*(Ls-.3)),.012);put('tens',atM(W(s,x0+dx,y0+dy,zb+z*(Ls-.26)),Q));put('dead',atM(W(s,x0+dx,y0+dy,zb+z*Ls),Q));}}
+  // puente: de la grapa del lado del cruce a la del lado de la línea, pasando bajo la punta del brazo (haz de 4 con separadores)
+  if(!t||t.j[1]>0){const k0=t?H.clsOf(t.j):'b';H.K(k0);
+   if(k0!=='g'){const xt=sx*(a.xt-.35),xm=sx*(a.xc+(a.xt-a.xc)*.55),yj=a.y0-4.6;
+    const pts=new T.CatmullRomCurve3([V(x0,y0,cz*(w0+6.0)),V(xm,a.y0-2.6,cz*(w0+2.6)),V(xt,yj-.42,0),V(xm,a.y0-2.6,-cz*(w0+2.4)),V(x0,y0,-cz*(w0+5.26))],false,'centripetal').getPoints(56);
+    const P=pts.map(q=>W(s,q.x,q.y,q.z)),ex=W(s,1,0,0).sub(W(s,0,0,0)).normalize();
+    for(const[dx,dy]of QUAD0)H.tube(P.map((q,i)=>{const d=P[Math.min(i+1,P.length-1)].clone().sub(P[Math.max(i-1,0)]).normalize();let n1=new T.Vector3().crossVectors(d,UP);if(n1.lengthSq()<1e-6)n1=ex.clone();n1.normalize();const n2=new T.Vector3().crossVectors(n1,d).normalize();return q.clone().addScaledVector(n1,dx).addScaledVector(n2,dy);}));
+    for(let i=0;i<P.length-1;i++)H.line(P[i],P[i+1]);
+    for(const i of[10,20,36,46]){const d=P[i+1].clone().sub(P[i-1]).normalize(),x=new T.Vector3().crossVectors(UP,d).normalize(),y=new T.Vector3().crossVectors(d,x);put('spj',new T.Matrix4().makeBasis(x,y,d).setPosition(P[i]));}
+    // cadena del puente en V desde las dos caras de la punta, con su yugo, grapas y contrapeso
+    for(const zz of[-1,1]){const A=W(s,sx*a.xt,a.y0,zz*w0),B=W(s,xt,yj,0),dir=B.clone().sub(A).normalize();put('link',alongM(A.clone().addScaledVector(dir,.05),dir));string(A.clone().addScaledVector(dir,.3),B,Math.max(8,Math.round((A.distanceTo(B)-.45)/.146)),det);}
+    hang(s,xt,yj,det,false);put('cw',atM(W(s,xt,yj-1.04,0),rq(s)));}}});
+ // OPGW: anclado en las dos caras de la cima (nudos 30 y 32), puente de puesta a tierra por sobre la cima y amortiguadores
+ if(!t||t.o[1]>0){const k0=t?H.clsOf(t.o):'b';H.K(k0);const oy=66.35;
+  if(k0!=='g'){for(const z of[1,-1]){const zb=z*1.25,dir=W(s,0,oy,z).sub(W(s,0,oy,0)).normalize();put('link',alongM(W(s,0,oy,zb+z*.05),dir));rod(W(s,0,oy,zb+z*.1),W(s,0,oy,zb+z*.95),.016);put('opgc',atM(W(s,0,oy,zb+z*1.0),rq(s,z<0)));}
+   let pr=null;for(let i=0;i<=12;i++){const f=i/12,q=W(s,0,oy+.05+.4*Math.sin(Math.PI*f),-2.2+4.4*f);if(pr)rod(pr,q,.007);pr=q;}
+   if(!t||t.oe[1]>0){const k1=t?H.clsOf(t.oe):'b';H.K(k1);if(k1!=='g')for(const z of[-3.5,-2.7,2.7,3.5])put('sb',atM(W(s,0,oy-.085,z),new T.Quaternion().setFromEuler(new T.Euler(0,s.rot-Math.PI/2,0))));}}}
+ H.K('b');}
+TYPES['Anclaje'].g=JKG;
 const MLG={pata0:0,base0:0,K:0,body:[[0,1.2],[26,.8]],arms:[{u:24,L:13,d:2,shape:'rect',Lt:.01,ph:12,str:'A'}],peak:{u0:26,u1:30,w0:.8,w1:.3,gw:0},ml:1};
+const MLT={pata0:0,base0:0,K:0,body:[[0,1.36],[16.37,.445]],arms:[13.6,8.6,3.6].map(x=>({u:16.57,L:x,d:0,shape:'rect',ph:x,str:'A'})),peak:{u0:16.97,u1:26.97,w0:.445,w1:.07,gw:0},ml:1,se:1,mlz:3.445};
+TYPES.MLT={name:'Marco de línea',uso:'S/E Tineo 220 kV',col:'#55656d',approx:1,g:MLT,src:'S/E Tineo 220 kV: planta y cortes STN4324-AD-TIE-11-EL-PL-0001 y 0002 rev. 1, equipo híbrido Sieyuan STN4324-S-TIE-93-EL-PL-0002 rev. 5; pilares P1 y P2 y vigas V1 con la silueta de los cortes (sin plano de la estructura); patio existente simplificado'};
 const BASECOL={'-8':'#9ecae1','-4':'#4292c6','0':'#2171b5','4':'#08519c','20':'#e6194b'};
 
 /* ---------- estructuras ---------- */
@@ -233,7 +334,7 @@ ST.unshift({n:'ML TINEO',km:-59.2,E:659611.84,N:5428234.48,z:138.73,va:59.2,def:
 const iCB=ST.findIndex(s=>s.n==='1CB');
 ST.splice(iCB+1,0,{n:'LC2',km:70492.4+789.7,E:622102.48,N:5374012.68,z:47.69,va:2486.6,def:null,tipo:'ZC-244',base:0,legs:[0,0,0,0]},
  {n:'LC3',km:70492.4+3276.3,E:621313.58,N:5371654.59,z:47.65,va:null,def:null,tipo:'ZC-244',base:0,legs:[0,0,0,0]});
-ST.forEach((s,i)=>{s.i=i;s.x=s.E-E0;s.w=-(s.N-N0);s.t=TYPES[s.tipo];s.g=s.tipo==='ML'?MLG:s.t.g;
+ST.forEach((s,i)=>{s.i=i;s.x=s.E-E0;s.w=-(s.N-N0);s.t=s.n==='ML TINEO'?TYPES.MLT:TYPES[s.tipo];s.g=s.tipo==='ML'?(s.t.g||MLG):s.t.g;
  const g=s.g,e=s.tipo==='ML'||s.tipo==='ZC-244'?0:(s.base??0);s.bh=Math.max(0,g.base0+e);s.ccY=g.pata0+s.bh;s.top=s.ccY+g.peak.u1;});
 // cadenas de circuitos (A = derecha según avance Tineo→Ancud)
 const idx=n=>ST.findIndex(s=>s.n===n);
@@ -251,14 +352,15 @@ const cA=[...before],cB=[...before];
 function orient(chain){chain.forEach((s,k)=>{if(s.dir)return;const a=chain[Math.max(0,k-1)],b=chain[Math.min(chain.length-1,k+1)];
  let d1=V(s.x-a.x,0,s.w-a.w),d2=V(b.x-s.x,0,b.w-s.w);if(d1.lengthSq()<1)d1=d2.clone();if(d2.lengthSq()<1)d2=d1.clone();
  s.dir=d1.normalize().add(d2.normalize()).normalize();s.rot=Math.atan2(s.dir.x,s.dir.z);s.defl=Math.acos(Math.max(-1,Math.min(1,d1.dot(d2))))*180/Math.PI;s.inner=Math.sign((d2.x-d1.x)*Math.cos(s.rot)-(d2.z-d1.z)*Math.sin(s.rot))||1;});}
-orient(cA);orient(cB);
+{const m=ST.find(s=>s.n==='ML TINEO');if(m){m.dir=V(-1,0,0);m.rot=-Math.PI/2;m.defl=0;m.inner=1;}}orient(cA);orient(cB);
+for(const[ch,sd]of[[cA,1],[cB,-1]])ch.forEach((s,k)=>{if(s.g&&s.g.jk){s.cxs=sd;s.cxz=ch[k+1]&&ch[k+1].t.zc?1:-1;s.jkl=(JKL[s.n]||[0,0,0,0]).slice();}});
 
 /* ---------- geometría de una torre (local: x a lo ancho, y arriba, z en el eje de la línea) ---------- */
 const hwU=(g,u)=>{const b=g.body;if(u<=b[0][0])return b[0][1]+g.K*(b[0][0]-u);for(let i=1;i<b.length;i++)if(u<=b[i][0]){const[a,w0]=b[i-1],[c,w1]=b[i];return w0+(w1-w0)*(u-a)/(c-a)}
  const p=g.peak;if(u<=p.u1)return p.w0+(p.w1-p.w0)*(u-p.u0)/(p.u1-p.u0);return p.w1};
-function members(s){if(s.t&&s.t.zc)return zcMembers(s);const g=s.g,M=[],add=(a,b,r,part)=>M.push([a,b,r||.06,part||0]);const cy=s.ccY,SG=[[1,1],[-1,1],[-1,-1],[1,-1]];
+function members(s){if(s.t&&s.t.zc)return zcMembers(s);if(s.g&&s.g.jk)return jkMembers(s);const g=s.g,M=[],add=(a,b,r,part)=>M.push([a,b,r||.06,part||0]);const cy=s.ccY,SG=[[1,1],[-1,1],[-1,-1],[1,-1]];
  const C=(k,y)=>{const h=hwU(g,y-cy);return V(SG[k][0]*h,y,SG[k][1]*h)};
- if(g.ml){for(const sx of[-1,1]){const x0=sx*12;for(let y=0;y<26;y+=2.6){const a=V(x0-1,y,-1),b=V(x0+1,y,-1),c=V(x0+1,y,1),d=V(x0-1,y,1),y2=y+2.6;
+ if(g.ml){if(g.se){s.feet=[];return M;}for(const sx of[-1,1]){const x0=sx*12;for(let y=0;y<26;y+=2.6){const a=V(x0-1,y,-1),b=V(x0+1,y,-1),c=V(x0+1,y,1),d=V(x0-1,y,1),y2=y+2.6;
    [[a,b],[b,c],[c,d],[d,a]].forEach(([p,q])=>add(p,q,.05));[a,b,c,d].forEach(p=>add(p,V(p.x,y2,p.z),.08));add(a,V(b.x,y2,b.z),.04);add(d,V(c.x,y2,c.z),.04);}}
   for(const z of[-1,1]){add(V(-13,24,z),V(13,24,z),.09);add(V(-13,26,z),V(13,26,z),.09);for(let x=-12;x<12;x+=2){add(V(x,24,z),V(x+2,26,z),.04);}}
   s.feet=[];return M;}
@@ -274,13 +376,13 @@ function members(s){if(s.t&&s.t.zc)return zcMembers(s);const g=s.g,M=[],add=(a,b
  if(p.gw){const y=cy+p.u1-.6,w=hwU(g,p.u1-.6);for(const sx of[-1,1])for(const z of[-1,1]){add(V(sx*w,y,z*w),V(sx*p.gw,y,0),.06,5);add(V(sx*w,y-1.2,z*w),V(sx*p.gw,y,0),.045,5);}}
  // crucetas
  for(const a of g.arms){const yb=cy+a.u,yt=yb+a.d,hb=hwU(g,a.u),ht=hwU(g,a.u+a.d);
-  if(a.shape==='beam'){const we=a.we||1,ye=yb+(a.e||0),N=Math.max(4,Math.round((a.L-Math.min(hb,ht))/2.2));
-   for(const sx of[1,-1]){const bot=f=>{const x=hb+(a.L-hb)*f,w=hb+(we-hb)*f;return[V(sx*x,yb,w),V(sx*x,yb,-w)]};
-    const top=f=>{const x=ht+(a.L-ht)*f,y=yt+(ye-yt)*f,w=ht+(we-ht)*f;return[V(sx*x,y,w),V(sx*x,y,-w)]};
-    for(let i=0;i<N;i++){const f0=i/N,f1=(i+1)/N,b0=bot(f0),b1=bot(f1),t0=top(f0),t1=top(f1);
-     for(let j=0;j<2;j++){add(b0[j],b1[j],.08,4);add(t0[j],t1[j],.08,4);add(i%2?t0[j]:b0[j],i%2?b1[j]:t1[j],.045,4);add(b1[j],t1[j],.04,4);}
-     add(b1[0],b1[1],.04,4);add(b0[0],b1[1],.035,4);add(t1[0],t1[1],.035,4);}}
-   continue;}
+      if(a.shape==='beam'){const we=a.we||1,ye=yb+(a.e||0),N=Math.max(4,Math.round((a.L-Math.min(hb,ht))/2.2));
+       for(const sx of[1,-1]){const bot=f=>{const x=hb+(a.L-hb)*f,w=hb+(we-hb)*f;return[V(sx*x,yb,w),V(sx*x,yb,-w)]};
+        const top=f=>{const x=ht+(a.L-ht)*f,y=yt+(ye-yt)*f,w=ht+(we-ht)*f;return[V(sx*x,y,w),V(sx*x,y,-w)]};
+        for(let i=0;i<N;i++){const f0=i/N,f1=(i+1)/N,b0=bot(f0),b1=bot(f1),t0=top(f0),t1=top(f1);
+         for(let j=0;j<2;j++){add(b0[j],b1[j],.08,4);add(t0[j],t1[j],.08,4);add(i%2?t0[j]:b0[j],i%2?b1[j]:t1[j],.045,4);add(b1[j],t1[j],.04,4);}
+         add(b1[0],b1[1],.04,4);add(b0[0],b1[1],.035,4);add(t1[0],t1[1],.035,4);}}
+       continue;}
   for(const sx of[1,-1]){const tip=V(sx*a.L,yb,0),wj=a.shape==='rect'?1.6:.0;
    const xj=a.shape==='rect'?a.L-a.Lt:a.L;const N=Math.max(3,Math.round((xj-hb)/2.2));
    const bot=f=>{const x=hb+(xj-hb)*f,w=hb+(wj/2-hb)*f;return[V(sx*x,yb,w),V(sx*x,yb,-w)]};
@@ -299,12 +401,13 @@ function members(s){if(s.t&&s.t.zc)return zcMembers(s);const g=s.g,M=[],add=(a,b
  s.feet=feet;return M;}
 
 /* ---------- puntos de amarre ---------- */
-function attach(s,side,dirSign){if(s.t.zc){const L=ZC.string;return{ph:[V(side*34.596,244.009-L,0),V(side*12.589,244.009-L,0),V(side*12.502,264.712-L,0)],gw:V(side*20.693,267.71,0)};}
+function attach(s,side,dirSign){if(s.t.zc){const L=ZC.string;return{ph:[V(side*12.589,244.009-L,0),V(side*34.596,244.009-L,0),V(side*12.502,264.712-L,0)],gw:V(side*20.693,267.71,0)};}
+ if(s.g.jk)return jkAttach(s,side,dirSign);
  const g=s.g,cy=s.ccY,out=[];
  for(const a of g.arms){const yb=cy+a.u;let p;
   if(a.str==='V'){const v=a.leg*Math.sin(a.ang*Math.PI/180);p=V(side*a.ph,yb-v-.42,0);}
   else if(a.str==='I')p=V(side*(a.L-.4),yb-a.leg,0);
-  else p=V(side*(a.ph||a.L-.15),yb-.35,dirSign*(g.ml?0:5.6));
+  else p=V(side*(a.ph||a.L-.15),yb-.35,dirSign*(g.ml?(g.mlz||0):5.6));
   out.push(p);}
  const gw=g.peak.gw?V(side*g.peak.gw,cy+g.peak.u1-.5,0):V(0,cy+g.peak.u1+.1,0);return{ph:out,gw};}
 function toWorld(s,p){const c=Math.cos(s.rot),sn=Math.sin(s.rot);return V(s.x+p.x*c+p.z*sn,s.z+p.y,s.w-p.x*sn+p.z*c)}
@@ -326,9 +429,10 @@ const STEEL='#8d959a',col3=s=>state.cmode==='acero'?STEEL:colOf(s),zcCol=h=>stat
    por estructura y por vano, el % de cada actividad a la fecha de corte (a) y al día anterior al período (b). */
 const WEB2M={'2C':'LC2','3C':'LC3','ML Tineo':'ML TINEO','ML Ancud':'ML NVA ANCUD'},M2WEB={};for(const k in WEB2M)M2WEB[WEB2M[k]]=k;
 const webId=n=>M2WEB[n]||n,modId=n=>WEB2M[n]||n;
-const PG={d:null,modo:'acum',plan:'lb',hl:true,c1der:true,est:new Map(),van:new Map()};
-try{const o=JSON.parse(localStorage.getItem('av3d.opt')||'{}');if(['per','acum','plan'].includes(o.modo))PG.modo=o.modo;if(o.plan==='vig'||o.plan==='lb')PG.plan=o.plan;if(o.hl!=null)PG.hl=!!o.hl;if(o.c1der!=null)PG.c1der=!!o.c1der;}catch(e){}
-const saveOpt=()=>{try{localStorage.setItem('av3d.opt',JSON.stringify({modo:PG.modo,plan:PG.plan,hl:PG.hl,c1der:PG.c1der}))}catch(e){}};
+// full: modelo completo (diseño, sin filtro de avance); el avance que llega mientras tanto queda en hold
+const PG={d:null,modo:'acum',plan:'lb',hl:true,c1der:true,full:false,hold:null,est:new Map(),van:new Map()};
+try{const o=JSON.parse(localStorage.getItem('av3d.opt')||'{}');if(['per','acum','plan'].includes(o.modo))PG.modo=o.modo;if(o.plan==='vig'||o.plan==='lb')PG.plan=o.plan;if(o.hl!=null)PG.hl=!!o.hl;if(o.c1der!=null)PG.c1der=!!o.c1der;if(o.full!=null)PG.full=!!o.full;}catch(e){}
+const saveOpt=()=>{try{localStorage.setItem('av3d.opt',JSON.stringify({modo:PG.modo,plan:PG.plan,hl:PG.hl,c1der:PG.c1der,full:PG.full}))}catch(e){}};
 const PCOL={or:'#ff6b1a',ade:'#17a34a',atr:'#e0261b',dim:'#ccd2d5',dimD:'#4f5c64',conc:'#b9b4a6',cond:'#2a3338',condD:'#c9d3d6',opgw:'#6b5a7d',pil:'#b5482b',ghost:'#8ea4b6',ghostD:'#5b7586'};
 const MKCOL={sin:'#8a97a0',pre:'#d99a00',fun:'#0f8a1f',funT:'#0f8a1f',mon:'#5a46c8',ter:'#5a46c8'};
 const STG_TXT={sin:'Sin iniciar',pre:'Obras preliminares',fun:'Fundación en ejecución',funT:'Fundación terminada',mon:'En montaje',ter:'Estructura terminada'};
@@ -395,19 +499,72 @@ function SPD(a,b,ch){if(!PG.d)return null;const r=vanRec(a,b);if(!r)return{nd:1}
  return{nd:0,ph,pil:pp('pil'),esp:pp('esp'),g:pp('opg'),des:pp('des'),bal:pp('bal'),r};}
 // clase de un tramo de vano en la fracción t (desde la torre de atrás): b, p, piloto (lb/lp) o g
 function spanCls(t,x,pil){if(t<=x[0]+1e-6)return'b';if(t<=x[1]+1e-6)return x.mid||'p';if(pil&&t<=pil[1]+1e-6)return t<=pil[0]+1e-6?'lb':'lp';return'g';}
+/* secuencia de fases definitiva: plano de abatimiento y secuencia de fases a S/E STN4324-AD-TIEACD-04-LT-PL-0003-L0001, rev. 3.
+   Número de fase en las posiciones [inferior, media, superior] de cada circuito en los tramos Tineo–84, 84–166 y 166–Ancud.
+   El C1 va a la derecha mirando hacia Ancud (lado −x local, cadena cB) y el C2 a la izquierda (+x, cA), como en las vistas isométricas
+   del plano en las dos subestaciones. En el cruce (1CA … 4CA) cada fase sigue en su nivel desde la 180 hasta la 181 (plano 04-LT-PL-0004
+   rev. 0: 1CA y 4CA S 1 · M 3 · I 2, 1CB y 4CB S 2 · M 3 · I 1); los brazos de los anclajes y su conexión a las ZC-244 son los del esquema
+   de cables del cruce (cable 1: brazo superior → viga superior; 2: brazo medio → punta de la cruceta inferior; 3: brazo inferior → cruceta
+   inferior por dentro). Esos números son de cable, no de fase: con las fases 1·2·3 en los brazos superior·medio·inferior, en el vano
+   180–1CB la fase 1 tendría que subir del nivel inferior al superior cruzando a la 3 a menos de 1 m. */
+const FSEQ={'1':[[1,2,3],[3,1,2],[2,3,1]],'2':[[3,2,1],[2,1,3],[1,3,2]]},FPOS=['I','M','S'],FCRUCE=new Set(['1CA','1CB','LC2','LC3','4CA','4CB']);
+const TRI=ST.filter(s=>s.g&&s.g.tr).map(s=>s.i);
+// fases [I, M, S] de un lado (side −1 = C1, +1 = C2) en la cara de Tineo (k=0) o en la de Ancud (k=1); null en el cruce y en el marco de Ancud.
+// En el marco de la S/E Tineo, de afuera hacia el pilar central: C1 1 · 2 · 3 (paño Ancud 1, al norte) y C2 3 · 2 · 1 (Ancud 2, al sur)
+// En el cruce: la fase de cada conductor (p = 0 inferior, 1 medio, 2 superior en el anclaje), la misma de la 180; null en el lado sin brazos de un anclaje.
+function fasesOf(s,side,k){if(s.g&&s.g.se)return side<0?[1,2,3]:[3,2,1];if(s.tipo==='ML')return null;
+ if(FCRUCE.has(s.n)||s.t.zc){if(s.g&&s.g.jk&&s.cxs!==side)return null;const b=ST[idx('180')];return b?fasesOf(b,side,0):null;}let t=TRI.filter(i=>i<s.i).length;if(k&&s.g.tr)t++;return FSEQ[side<0?'1':'2'][Math.min(t,2)];}
 /* estructura de transposición T500.1M (planos 43-LT-PL-0001-L0001 y 01-LT-INFO-0002, fig. 10): cada fase llega anclada a una cara y sale
-   anclada desde la otra, en ±6,45 m; los puentes la pasan a otra posición: inferior → media y media → superior colgando de las cadenas de
-   suspensión del puente (Fig. 3, 4,65 m bajo la media y la superior), y la superior baja a la inferior por fuera, sostenida por las cadenas
-   verticales de los extremos de las crucetas anchas (Fig. 4 colgando de la superior y Fig. 5 de pie en la inferior).
-   El sentido de giro no está en los planos disponibles: se dibuja con la cara de Tineo atrás (z<0) y la de Ancud adelante. */
+   anclada desde la otra, en ±6,45 m; los puentes la pasan a otra posición. Sentido de giro del plano 04-LT-PL-0003, igual en 84 y en 166:
+   en el C1, de la cara de Tineo (z<0) a la de Ancud, inferior → media y media → superior colgando de las cadenas de suspensión del puente
+   (Fig. 3, 4,65 m bajo la media y la superior), y la superior baja a la inferior por fuera, sostenida por las cadenas verticales de los
+   extremos de las crucetas anchas (Fig. 4 colgando de la superior y Fig. 5 de pie en la inferior). El C2 gira al revés: es el mismo
+   recorrido con las caras cambiadas (inferior → superior por fuera, superior → media y media → inferior). ph: fase que lleva cada puente. */
 function trJumpers(s,side){const g=s.g,cy=s.ccY,[aB,aM,aT]=g.arms,X=side*aB.ph,zf=5.55,xi=side*(aB.ph+2.6),xo=side*(aT.L-.05);
+ const f0=fasesOf(s,side,0),f1=fasesOf(s,side,1),zs=f0&&f1&&f1[2]===f0[0]?-1:1;
  const yB=cy+aB.u-.35,yM=cy+aM.u-.35,yT=cy+aT.u-.35,cM=cy+aM.u-4.65,cT=cy+aT.u-4.65,yoT=cy+aT.u-4.2,yoB=cy+aB.u+4.2;
- const C=(pts,n)=>new T.CatmullRomCurve3(pts.map(([x,y,z])=>V(x,y,z)),false,'centripetal').getPoints(n);
+ const C=(pts,n)=>new T.CatmullRomCurve3(pts.map(([x,y,z])=>V(x,y,z*zs)),false,'centripetal').getPoints(n);
  return{j:[C([[X,yB,-zf],[X,yB+2.2,-3.2],[X,cM,0],[X,yM-1.6,3.2],[X,yM,zf]],28),
            C([[X,yM,-zf],[X,yM+2.2,-3.2],[X,cT,0],[X,yT-1.6,3.2],[X,yT,zf]],28),
            C([[X,yT,-zf],[xi,yT-1.4,-2.6],[xo,yoT,-.4],[xo,(yoT+yoB)/2,0],[xo,yoB,.4],[xi,yB+1.4,2.6],[X,yB,zf]],64)],
+  ph:f0?(zs>0?[f0[0],f0[1],f0[2]]:[f0[1],f0[2],f0[0]]):null,
   sus:[[V(X,cy+aT.u,0),cT],[V(X,cy+aM.u,0),cM]],
   ver:[[V(xo,cy+aT.u,-.9),V(xo,yoT,-.25)],[V(xo,cy+aT.u,.9),V(xo,yoT,.25)],[V(xo,cy+aB.u,-.9),V(xo,yoB,-.25)],[V(xo,cy+aB.u,.9),V(xo,yoB,.25)]]};}
+// filas de la ficha: fase en cada posición (S · M · I); en la transposición, en cada cara y el giro de posiciones de Tineo a Ancud
+function faseRows(s){
+ if(s.g&&s.g.jk){const f=fasesOf(s,s.cxs,0),nm=s.cxs<0?'C1 (der.)':'C2 (izq.)';
+  return[['Fases '+nm,'brazo superior '+f[2]+' · medio '+f[1]+' · inferior '+f[0]],['Conexión a la ZC-244','superior → viga superior · medio → punta de la cruceta inferior · inferior → cruceta inferior por dentro (esquema de cables del cruce)']];}
+ if(s.t.zc)return[[-1,'C1 (der.)'],[1,'C2 (izq.)']].map(([side,nm])=>{const f=fasesOf(s,side,0);return['Fases '+nm,'viga superior '+f[2]+' · cruceta inferior: punta '+f[1]+', por dentro '+f[0]];});
+ if(s.tipo==='ML')return[['Fases en el marco',(/TINEO/.test(s.n)?'C1 1 · 2 · 3, C2 1 · 2 · 3':'C1 3 · 2 · 1, C2 3 · 2 · 1')+', de derecha a izquierda mirando hacia Ancud']];
+ if(!fasesOf(s,-1,0))return[];
+ const txt=f=>'S '+f[2]+' · M '+f[1]+' · I '+f[0],C=[[-1,'C1 (der.)'],[1,'C2 (izq.)']];
+ if(!s.g.tr)return C.map(([side,nm])=>['Fases '+nm,txt(fasesOf(s,side,0))]);
+ const rows=[],giro=[];
+ for(const[side,nm]of C){const f0=fasesOf(s,side,0),f1=fasesOf(s,side,1),m=p=>f1.indexOf(f0[p]);
+  rows.push(['Fases '+nm+', cara Tineo',txt(f0)],['Fases '+nm+', cara Ancud',txt(f1)]);
+  giro.push(nm.slice(0,2)+' '+[0,m(0),m(m(0)),0].map(p=>FPOS[p]).join('→'));}
+ rows.push(['Giro de Tineo a Ancud',giro.join(' · ')]);return rows;}
+// números de fase en cada posición de la estructura elegida (en la transposición, en las dos caras): [punto local, fase, circuito]
+function faseTags(s){const out=[];
+ for(const side of[-1,1])for(const[k,dz]of s.g.tr?[[0,-1],[1,1]]:[[0,0]]){const f=fasesOf(s,side,k);if(!f)continue;const P=attach(s,side,dz).ph;
+  for(let i=0;i<3&&i<P.length;i++)out.push([V(P[i].x,P[i].y-1.1,P[i].z*1.3),f[i],side<0?'1':'2']);}
+ return out;}
+// se dibujan cuando la estructura elegida se ve de cerca (≥ 150 px de alto), la casilla «Números de fase» está marcada y, con avance
+// cargado, la torre está montada (igual que los conjuntos de hw.js)
+const FAS={on:true,el:[],s:-1,P:[]},fpv=V(0,0,0),fpw=V(0,0,0);
+const fasVis=s=>{if(typeof shown==='function'&&!shown(s))return false;const t=typeof TS==='function'?TS(s):null;return!(t&&t.h[1]<.9995);};
+document.head.append(Object.assign(document.createElement('style'),{textContent:'.flab{position:absolute;left:0;top:0;font-size:11px;line-height:1.25;font-weight:700;white-space:nowrap;pointer-events:none;padding:1px 6px;border-radius:9px;color:#fff;background:var(--c);box-shadow:0 0 0 1.5px rgba(255,255,255,.85);font-variant-numeric:tabular-nums}.flab small{font-size:10px;font-weight:500;opacity:.85;margin-right:3px}'}));
+function drawFases(){const s=ST[state.sel];let n=0;
+ if(FAS.on&&s&&fasVis(s)){
+  if(FAS.s!==s.i){FAS.s=s.i;FAS.P=faseTags(s).map(([p,f,c])=>[toWorld(s,p),f,c]);}
+  const w=view.clientWidth,h=view.clientHeight;fpv.set(s.x,s.z,s.w).project(cam);fpw.set(s.x,s.z+s.top,s.w).project(cam);
+  if(FAS.P.length&&fpv.z<1&&fpw.z<1&&Math.hypot((fpv.x-fpw.x)*w,(fpv.y-fpw.y)*h)/2>=150)
+   for(const[P,f,c]of FAS.P){fpv.copy(P).project(cam);if(fpv.z<-1||fpv.z>1||Math.abs(fpv.x)>1.05||Math.abs(fpv.y)>1.05)continue;
+    let el=FAS.el[n];if(!el){el=FAS.el[n]=document.createElement('div');el.className='flab';view.append(el);}
+    const k=c+'·'+f;if(el.dataset.k!==k){el.dataset.k=k;el.innerHTML='<small>C'+c+'</small>F'+f;el.style.setProperty('--c',c==='1'?'#1864ab':'#862e9c');}
+    el.style.transform=`translate(${(fpv.x+1)/2*w}px,${(1-fpv.y)/2*h}px) translate(-50%,-50%)`;el.style.display='';n++;}}
+ for(let i=n;i<FAS.el.length;i++)FAS.el[i].style.display='none';}
+document.getElementById('cFas').addEventListener('change',e=>{FAS.on=e.target.checked;});
 const secOf=s=>{if(['1CA','1CB','LC2','LC3','4CA','4CB'].includes(s.n))return'cruce';if(s.n==='ML NVA ANCUD'||parseInt(s.n,10)>=181)return'isla';return'continente';};
 
 /* marcadores de estado (vista lejana): punto por estructura con el color de la etapa alcanzada; aro naranjo = avance en el período */
@@ -443,7 +600,9 @@ function markerTick(){if(!mkObj)return;const o=Math.max(0,Math.min(1,(R-1500)/25
 const $=id=>document.getElementById(id);
 const EMB=(()=>{try{return window.parent!==window}catch(e){return true}})();
 function deltaTxt(v,unit=' pp'){if(v==null||!isFinite(v))return'';if(Math.abs(v)<.05)return'<span class="muted">sin cambio</span>';return`<span class="up">${v>0?'+':'−'}${ff(Math.abs(v))}${unit}</span>`;}
-function pgKpi(){const el=$('pgKpi'),d=PG.d;if(!d){el.innerHTML='<span class="eyebrow">Avance 3D · LAT 2×500 kV Tineo – Nueva Ancud</span><div class="muted small">Sin datos de avance todavía.</div>';return;}
+function pgKpi(){const el=$('pgKpi'),d=PG.d;
+ if(PG.full){el.innerHTML=`<span class="eyebrow">Modelo 3D completo · LAT 2×500 kV Tineo – Nueva Ancud</span><div class="big" style="font-size:22px">Según diseño</div><div class="small muted">Las ${ST.filter(s=>s.tipo!=='ML').length} estructuras, los vanos con sus conductores y OPGW, el cruce de Chacao y la S/E Tineo, aunque aún no estén construidos. Para ver lo ejecutado, elige <b>Según avance</b>.</div>`;return;}
+ if(!d){el.innerHTML='<span class="eyebrow">Avance 3D · LAT 2×500 kV Tineo – Nueva Ancud</span><div class="muted small">Sin datos de avance todavía.</div>';return;}
  if(isPlan()){const Q=(d.plan[PG.plan]||d.plan.lb||{}),L=Q.linea||[0,0],S=Q.sec||{},dv=L[1]-L[0];
   const dd=d=>Math.abs(d)<.05?'<span class="muted">—</span>':`<span style="color:${d>0?PCOL.ade:PCOL.atr};font-weight:600">${d>0?'+':'−'}${ff(Math.abs(d))}</span>`;
   const row=(t,p)=>p?`<tr><td>${t}</td><td>${ff(p[1])} % · ${ff(p[0])} % ${dd(p[1]-p[0])}</td></tr>`:'';
@@ -460,7 +619,7 @@ function pgKpi(){const el=$('pgKpi'),d=PG.d;if(!d){el.innerHTML='<span class="ey
   <div class="small muted">Línea y cruce · avance de terreno${K.fuente==='maestro'?' con los pesos del programa maestro':''}</div>
   <div class="big">${ff(L[1])}<small>%</small></div>
   <div class="dl">${deltaTxt(L[1]-L[0])} en el período</div>
-  <table class="kt">${row('Continente',S.continente)}${row('Cruce Chacao',S.cruce)}${row('Isla',S.isla)}${cnt('Fundaciones terminadas',E.fun,E.n)}${cnt('Estructuras terminadas',E.ter,E.n)}${cnt('Vanos tendidos',VN.ten,VN.n)}${K.total?row('Proyecto con S/E Tineo',K.total):''}</table>`;}
+  <table class="kt">${row('Continente',S.continente)}${row('Cruce Chacao',S.cruce)}${row('Isla',S.isla)}${cnt('Fundaciones terminadas',E.fun,E.n)}${cnt('Estructuras terminadas',E.ter,E.n)}${cnt('Vanos tendidos',VN.ten,VN.n)}${d.se&&d.se.tot?row('S/E Tineo · PINE',d.se.tot):''}${K.total?row('Proyecto con S/E Tineo',K.total):''}</table>`;}
 function pgChip(){const el=$('chipf'),d=PG.d;if(!d){el.hidden=true;return;}el.hidden=false;
  if(isPlan()){el.innerHTML=`<b>Real contra programado al ${fD(d.hasta)}</b><br>Programado según ${PG.plan==='vig'?'el programa vigente':'la línea base'}${d.demo?' · <b style="color:var(--or)">datos de demostración</b>':''}`;return;}
  el.innerHTML=`<b>Avance al ${fD(d.hasta)}</b> · período del ${fD(d.desde)} al ${fD(d.hasta)}<br>${PG.modo==='per'?'Solo lo ejecutado en el período':'Acumulado a la fecha de corte'}${d.demo?' · <b style="color:var(--or)">datos de demostración</b>':''}`;}
@@ -571,7 +730,7 @@ function buildNear(){scene.remove(nearObj);nearObj.traverse(o=>{if(o.isInstanced
    for(const[a,b,d]of s.M)for(const[p0,q0]of zcSplit(a,b))splitY(p0,q0,c0,c1,(p,q,k)=>{const A=toWorld(s,p),B=toWorld(s,q);k=midOf(k,t&&t.h);if(k==='g')return;if(k==='r')zr.push(memM(A,B,d));else pieces.push([memM(A,B,d),new T.Color(kcol(zcCol((p.y+q.y)/2),k))]);});}
   if(pieces.length){const tm=instC(TUBE,PAINT,pieces.map(x=>x[0]),pieces.map(x=>x[1]));tm.castShadow=true;nearObj.add(tm);}
   if(gz.length)nearObj.add(inst(TUBE,GHM,gz));if(zr.length)nearObj.add(inst(TUBE,REDM,zr));}
- {const s=ST[state.sel];if(s&&all.includes(s)&&PG.d){const r0=s.t.zc?32:Math.max(5,Math.abs((s.feet&&s.feet[0]?s.feet[0].x:5))*1.42+2.5);
+ {const s=ST[state.sel];if(s&&all.includes(s)&&(PG.d||PG.full)){const r0=s.t.zc?32:s.g.se?4.4:Math.max(5,Math.abs((s.feet&&s.feet[0]?s.feet[0].x:5))*1.42+2.5);
   const m=new T.Mesh(new T.RingGeometry(r0,r0+(s.t.zc?1.2:.45),64),SELM);m.rotation.x=-Math.PI/2;m.position.set(s.x,s.z+.35,s.w);m.renderOrder=3;nearObj.add(m);}}
  nearObj.add(buildHW(all));farObj.visible=true;}
 
@@ -608,7 +767,7 @@ function buildCond(){if(condObj){scene.remove(condObj);condObj.traverse(o=>{if(o
  if(rp.length){const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(rp,3));condObj.add(new T.LineSegments(g,REDL));}
  if(ins.length){const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(ins,3));condObj.add(new T.LineSegments(g,new T.LineBasicMaterial({color:0x3f8f86})));}
  for(const s of ST)if(s.t.zc){const t=TS(s);if(!t||(isPlan()?P1(t.a,'ves'):t.v[1])>0)condObj.add(zcStrings(s));}
- condObj.visible=state.cond;scene.add(condObj);}
+ condObj.visible=state.cond;scene.add(condObj);seBuild();}
 
 /* ---------- ZC-244: cadenas, escalera, pasarelas y fundaciones ---------- */
 class Ring extends T.Curve{constructor(a,b,plane){super();this.a=a;this.b=b;this.plane=plane}getPoint(t,o=new T.Vector3()){const c=Math.cos(2*Math.PI*t),n=Math.sin(2*Math.PI*t);return this.plane==='xz'?o.set(this.a*c,0,this.b*n):o.set(0,this.b*c,this.a*n)}}
@@ -749,6 +908,7 @@ function buildHW(all){const g=new T.Group(),L={},lines=[],lcol=[],pil=[],pcol=[]
  const detOf=s=>R<1700&&Math.hypot(s.x-cT.x,s.w-cT.z)<Math.min(1000,Math.max(420,R*1.4));
  for(const s of all){if(s.t.zc||s.tipo==='ML')continue;const gg=s.g,cy=s.ccY,det=detOf(s),t=TS(s);
   if(t&&t.h[1]<.9995)continue;   // sin conjuntos hasta que la torre esté montada
+  if(gg.jk){jkHW(s,{put,string,rod,W,rq,atM,alongM,basisM,hang,det,t,clsOf,K:c=>{curK=c;},tube:q=>{if(curK!=='g')tubeAppend(curK==='r'?TB.jR:curK==='b'?TB.j:TB.jP,q,.0122);},line:(a,b)=>{if(curK==='g')return;const cc=curK==='r'?CR:curK==='b'?CC:CO;lines.push(a,b);lcol.push(cc.r,cc.g,cc.b,cc.r,cc.g,cc.b);}});curK='b';continue;}
   // vestido (cadenas): posiciones con cadena = % de vestido × 6 (circuito 1 de abajo hacia arriba, luego el 2)
   const nV1=t?(t.v[1]>0?Math.max(1,Math.round(t.v[1]*6)):0):6,nV0=t?Math.round(t.v[0]*6):6;
   for(const side of[1,-1]){const cir=circOf(side===1?cA:cB);gg.arms.forEach((a,p)=>{const oi=(cir==='1'?0:3)+p;if(oi>=nV1)return;curK=oi>=nV0?(t&&t.v.mid||'p'):'b';const yb=cy+a.u;
@@ -1019,7 +1179,7 @@ function buildEnv(){if(!GROUND||!HM)return;if(envObj){scene.remove(envObj);envOb
  const proj=(x,w)=>{const c=BK[bk(x,w)];if(!c)return null;let best=null;for(const k of c){const g=SEGS[k],t=Math.max(0,Math.min(g[5],(x-g[1])*g[3]+(w-g[2])*g[4])),px=g[1]+g[3]*t,pw=g[2]+g[4]*t,d=Math.hypot(x-px,w-pw);
    if(!best||d<best.d)best={d,s:g[0]+t,o:(x-g[1])*(-g[4])+(w-g[2])*g[3]}}return best};
  // cerca del eje manda el perfil longitudinal (franja de la ortofoto) y se funde con la malla regional hacia los lados
- ENV.hXZ=(x,w)=>{let h=hOut(x,w);const p=proj(x,w);if(p&&p.d<360){let z=zAt(p.s);if(z<=0)z=Math.min(z,h);const t=sm(63,360,p.d);h=z+(h-z)*t}return h};
+ ENV.hXZ=(x,w)=>{let h=hOut(x,w);const p=proj(x,w);if(p&&p.d<360){let z=zAt(p.s);if(z<=0)z=Math.min(z,h);const t=sm(63,360,p.d);h=z+(h-z)*t}return seFlat(x,w,h)};
  const tg=new T.Group();envObj.add(tg);
  // 1) teselas de 1 km con malla de 25 m a menos de ~1,3 km del eje
  const CT=new Set(),blocks={};const blk=(k,x,w,s)=>{const key=k+':'+Math.floor(x/s)+','+Math.floor(w/s);(blocks[key]=blocks[key]||[])};
@@ -1068,7 +1228,7 @@ function treeGeos(){const shade=(g,y0,y1)=>{const p=g.attributes.position,c=new 
  const tr=new T.CylinderGeometry(.5,.7,1,5).translate(0,.5,0);return{ico,con,tr}}
 let TG=null;
 function buildTrees(){TG=TG||treeGeos();const CH={},q=new T.Quaternion(),ax=new T.Vector3(0,1,0),cc=new T.Color(),tw=ST.map(s=>[s.x,s.w]);
- const near=(x,w)=>tw.some(([a,b])=>Math.abs(a-x)<28&&Math.abs(b-w)<28);
+ const near=(x,w)=>seIn(x,w,12)||tw.some(([a,b])=>Math.abs(a-x)<28&&Math.abs(b-w)<28);
  const put=(s,x,w,y,h,band)=>{const k=Math.floor(s/2000),c=CH[k]=CH[k]||{b:[],bc:[],c:[],cc:[],t:[]},pl=plantF(x,w)>.68,con=hash(x*.13,w*.07)<(pl?.85:.08);
   q.setFromAxisAngle(ax,hash(w,x)*6.283);const sc=.85+hash(x*.3,w)*.3;
   if(con){c.c.push(new T.Matrix4().compose(V(x,y+h*.06,w),q,V(h*.2*sc,h,h*.2*sc)));cc.setHSL(.32+hash(x,w*.3)*.06,.2+hash(w,x*.2)*.12,.09+hash(x*.7,w)*.05);c.cc.push(cc.r,cc.g,cc.b)}
@@ -1133,13 +1293,298 @@ function loadEnv0(){Promise.all([fetch(aurl('ground.json')).then(r=>r.json()),fe
  .then(([g,o,t,h])=>{GROUND=g;ENV.ortho=o;ENV.trees=t;HM=h;buildEnv();for(const s of ST)s.zg=gz(s.km);drawProf();})
  .catch(e=>{console.error(e);const el=document.getElementById('envmsg');if(el)el.textContent='No se pudo cargar el entorno (terreno, mar y ortofotos).';});}
 
+/* ======================= S/E TINEO 220 kV · paños Ancud 1 y Ancud 2 (diagonales 4 y 5) y patio existente =======================
+   Fuentes: planta y cortes STN4324-AD-TIE-11-EL-PL-0001 y 0002 rev. 1 (ago-2026); equipo híbrido HGIS Sieyuan 245 kV,
+   STN4324-S-TIE-93-EL-PL-0002 rev. 5; pararrayos Siemens 3EP6 (1,869 m) y aisladores de pedestal Cerisol C10-1050 (2,30 m) sobre
+   soportes de 2,30 m; cotas de plataforma (N.S.P.) del plano de movimiento de tierras. Planta en metros: X hacia el norte, Y hacia el
+   oeste; N = 5.428.163,68 + X y E = 659.730,00 − Y (vértices SE1–SE4 del plano 02-EL-PL-0001; el marco ML TINEO cae en X 70,8, Y 118,2).
+   Pilares P1 y P2 y vigas V1 con la silueta de los cortes A y B (el plano de la estructura no se pudo transferir). Lo existente va
+   simplificado y en gris. Con avance de la web se dibuja solo lo que mide la pestaña S/E Tineo (fundaciones y estructuras, con su
+   avance); los equipos y las conexiones de la S/E no se miden y no se dibujan. Sin avance (visor de diseño) va todo. */
+const SE_ML=ST.find(s=>s.n==='ML TINEO');
+const SEK={E:659730-E0,N:5428163.68-N0};
+const SE_NSP=[[70.985,139.56],[79.35,139.50],[89.88,139.19],[100.58,139.12],[102.97,139.00],[107.40,139.00],[111.34,138.91],[113.99,138.81],[116.41,138.75],[118.94,138.69],[124,138.69],[127.5,138.63],[132.4,138.52]];
+function seNsp(Y){const t=SE_NSP;if(Y<=t[0][0])return t[0][1];for(let i=1;i<t.length;i++)if(Y<=t[i][0]){const[a,p]=t[i-1],[b,q]=t[i];return p+(q-p)*(Y-a)/(b-a);}return t[t.length-1][1];}
+// nivel terminado: la N.S.P. desplazada para que en el marco de línea coincida con la cota del perfil de la línea (138,73)
+const SE_DZ=(SE_ML?SE_ML.z:138.73)-seNsp(118.2),seF=Y=>seNsp(Y)+SE_DZ;
+const seW=(X,Y,h)=>V(SEK.E-Y,seF(Y)+h,-(SEK.N+X));
+const SE_LOT={X0:3.3,X1:151.6,Y0:30,Y1:160};
+function seOut(x,w){const X=-w-SEK.N,Y=SEK.E-x,L=SE_LOT;return[Math.hypot(Math.max(L.X0-X,0,X-L.X1),Math.max(L.Y0-Y,0,Y-L.Y1)),Math.max(L.Y0,Math.min(L.Y1,Y))];}
+// terreno: bajo el predio queda 0,45 m bajo el nivel terminado y se funde con el terreno natural en 30 m
+function seFlat(x,w,h){const[d,Y]=seOut(x,w);if(d>=30)return h;const t=seF(Y)-.45;if(h<=t)return h;const u=d/30;return t+(h-t)*u*u*(3-2*u);}
+const seIn=(x,w,m)=>seOut(x,w)[0]<=(m||0);
+
+/* ítems de la pestaña «S/E Tineo» de la web (matrices de PINE) y su lugar en la planta */
+const SE_GRPN={pil:'Pilares del marco de línea',vig:'Vigas del marco de línea',gis:'Estructuras del equipo híbrido (HGIS)',pra:'Pararrayos',ais:'Aisladores de pedestal',his:'Equipo híbrido (HGIS)',mar:'Marco de línea',n4:'Caseta N4',n5:'Caseta N5',can:'Canaletas',dre:'Drenajes'};
+const SE_IT=(()=>{const L=[],add=(cat,id,grp)=>L.push({cat,id,grp,key:cat+'|'+id});
+ ['F1.1','F1.2','F1A.1','F1A.2','F1B.1','F1B.2'].forEach(i=>add('fun',i,'mar'));for(let i=1;i<=6;i++)add('fun','F2.'+i,'pra');for(let i=1;i<=6;i++)add('fun','F3.'+i,'ais');
+ add('fun','F4.1','his');add('fun','F4.2','his');for(let i=1;i<=6;i++)add('fun','N4-Pila '+i,'n4');for(let i=1;i<=6;i++)add('fun','N5-Pila '+i,'n5');
+ ['P01-1','P01-2','P02'].forEach(i=>add('est',i,'pil'));for(let i=1;i<=6;i++)add('est','V01-'+i,'vig');add('est','ES1-1','gis');add('est','ES1-2','gis');
+ for(let i=1;i<=6;i++)add('est','ES2-'+i,'pra');for(let i=1;i<=6;i++)add('est','ES3-'+i,'ais');add('est','ES4-1','n4');add('est','ES4-2','n5');
+ for(let i=1;i<=9;i++)add('can','C-'+i,'can');for(let i=2;i<=5;i++)add('dre','D-'+i,'dre');return L;})();
+// pilares: P01-1 y P01-2 con extensión (P1, filas oeste y este), P02 sin extensión (P2, fila del medio); fundaciones [oeste, este]
+const SE_PIL=[['P01-1',118.2,1,['F1B.1','F1B.2']],['P02',97.2,0,['F1A.2','F1A.1']],['P01-2',76.2,1,['F1.2','F1.1']]];
+const SE_VIG=[['V01-1',118.2,71.245,87.555],['V01-2',118.2,54.045,70.355],['V01-3',97.2,71.245,87.555],['V01-4',97.2,54.045,70.355],['V01-5',76.2,71.245,87.555],['V01-6',76.2,54.045,70.355]];
+const SE_HIS=[['ES1-1','F4.1',79.4],['ES1-2','F4.2',62.2]];
+const SE_PRA=[['ES2-1','F2.1',83.4],['ES2-2','F2.2',79.4],['ES2-3','F2.3',75.4],['ES2-4','F2.4',66.2],['ES2-5','F2.5',62.2],['ES2-6','F2.6',58.2]];
+const SE_AIS=[['ES3-1','F3.1',83.4,106.1],['ES3-2','F3.2',83.4,110.6],['ES3-3','F3.3',79.4,106.1],['ES3-4','F3.4',66.2,106.1],['ES3-5','F3.5',66.2,110.6],['ES3-6','F3.6',62.2,106.1]];
+const SE_CAS=[['ES4-1','N4',68.51],['ES4-2','N5',51.31]];
+const sePilas=x0=>[[x0+6,129.9],[x0+6,126.6],[x0+3,129.9],[x0+3,126.6],[x0,129.9],[x0,126.6]];
+// paños: centro del HGIS; fases φ1 (al norte del paño), φ2, φ3: tendido, HGIS, pararrayos, bajada a la barra 1 (X) y barras 1 y 2 (Y)
+const SE_BAY=[{c:79.4,side:-1,n:'Ancud 1 (diagonal 4)'},{c:62.2,side:1,n:'Ancud 2 (diagonal 5)'}];
+const SE_FX=c=>({s:[c+5,c,c-5],h:[c+3,c,c-3],a:[c+4,c,c-4],b:[c+4,c,c-3]}),SE_B1=[113.9,109.6,105.3],SE_B2=[89.1,84.8,80.5];
+const SE_EXC=[53.6,88.0,105.2,122.4,139.6],SE_EXD=[96.6,113.8,131.0],SE_ROWS=[118.2,97.2,76.2];
+
+/* estado de un ítem: sin avance de la web, diseño completo; con avance, % ponderado (p) y % de montaje (m) al corte (a) y antes del período (b) */
+const seWeb=()=>typeof PG!=='undefined'&&!!PG.d;
+function seSt(key){if(!seWeb())return{des:1,pa:1,pb:1,ma:1,mb:1,k:'b'};
+ const S=PG.d.se||{},A=S.a||{},B=S.b||A,a=A[key]||[0,0],b=B[key]||[0,0],plan=typeof isPlan==='function'&&isPlan();
+ const pa=(a[0]||0)/100,ma=(a[1]||0)/100,pb=plan?pa:Math.min((b[0]||0)/100,pa),mb=plan?ma:Math.min((b[1]||0)/100,ma);
+ return{des:0,pa,pb,ma,mb,k:pa<=1e-6&&ma<=1e-6?'g':(pb>=pa-1e-6&&mb>=ma-1e-6)?'b':'p'};}
+const seMk=(st,t)=>st.des?'b':t<=st.mb+1e-6?'b':t<=st.ma+1e-6?'p':'g';
+const seCol=(base,k)=>typeof kcol==='function'?kcol(base,k):base;
+const SE_C={conc:'#bdb8aa',ex:'#b3babf',exEq:'#a9b1b6',exC:'#c4c0b6',equip:'#c9ced2',box:'#d9dcdd',comp:'#71777c',porc:'#6f4b3b',alu:'#b9bfc3',
+ wall:'#e3dfd5',roof:'#8b9195',exWall:'#d8d2c4',exRoof:'#9ba1a4',door:'#596066',road:'#7a766e',soil:'#a39a88',grav:'#b4b0a7',bld:'#e6e1d6'};
+const seSteel=()=>SE_ML?col3(SE_ML):STEEL;
+
+/* geometrías, materiales y matrices */
+const SEG={cyl:(()=>{const g=new T.CylinderGeometry(1,1,1,14,1);g.translate(0,.5,0);return g})(),shed:new T.CylinderGeometry(1,1,1,16,1),
+ tor:(()=>{const g=new T.TorusGeometry(1,.07,6,24);g.rotateX(Math.PI/2);return g})()};
+const SEM={flat:new T.MeshLambertMaterial({color:0xffffff}),std:new T.MeshStandardMaterial({color:0xffffff,metalness:.3,roughness:.5,envMapIntensity:.6}),
+ ghost:new T.MeshLambertMaterial({color:0xffffff,transparent:true,opacity:.5,depthWrite:false}),
+ fence:new T.MeshLambertMaterial({color:0x59626a,transparent:true,opacity:.22,side:T.DoubleSide,depthWrite:false}),
+ side:new T.MeshLambertMaterial({color:0x8c8272,side:T.DoubleSide}),road:new T.MeshLambertMaterial({color:0x7a766e}),
+ exCond:new T.MeshStandardMaterial({color:0x9aa1a5,metalness:.55,roughness:.5}),ins:new T.MeshLambertMaterial({color:0x6d8f88}),
+ glass:HWM.glass.clone()};   // material propio: en r128 un material instanciado con y sin color por instancia no se recompila
+const sQ=new T.Quaternion(),sI=new T.Quaternion(),sUP=V(0,1,0);
+function sML(A,B,w){const z=B.clone().sub(A),L=z.length();z.divideScalar(L);const x=new T.Vector3().crossVectors(sUP,z);if(x.lengthSq()<1e-6)x.set(1,0,0);x.normalize();const y=new T.Vector3().crossVectors(z,x);return new T.Matrix4().makeBasis(x.multiplyScalar(w),y.multiplyScalar(w),z.multiplyScalar(L)).setPosition(A);}
+function sMB(A,B,w,h){const z=B.clone().sub(A),L=z.length();z.divideScalar(L);const x=new T.Vector3().crossVectors(sUP,z);if(x.lengthSq()<1e-6)x.set(1,0,0);x.normalize();const y=new T.Vector3().crossVectors(z,x);return new T.Matrix4().makeBasis(x.multiplyScalar(w),y.multiplyScalar(h),z.multiplyScalar(L)).setPosition(A.clone().add(B).multiplyScalar(.5));}
+const sMA=(X,Y,h0,dx,dy,dh)=>new T.Matrix4().compose(seW(X,Y,h0+dh/2),sI,V(dy,dh,dx));
+function sMC(A,B,r){const d=B.clone().sub(A),L=d.length();sQ.setFromUnitVectors(sUP,d.divideScalar(L));return new T.Matrix4().compose(A,sQ,V(r,L,r));}
+const sMS=(P,r,t)=>new T.Matrix4().compose(P,sI,V(r,t,r));
+function seBatch(){const B=new Map();return{add(geo,mat,M,c){const k=geo.uuid+mat.uuid;let b=B.get(k);if(!b)B.set(k,b={geo,mat,m:[],c:[]});b.m.push(M);b.c.push(new T.Color(c));},
+ into(grp,shadow=true){for(const b of B.values()){if(!b.m.length)continue;const im=new T.InstancedMesh(b.geo,b.mat,b.m.length);b.m.forEach((m,i)=>{im.setMatrixAt(i,m);im.setColorAt(i,b.c[i]);});im.castShadow=shadow&&!b.mat.transparent;im.receiveShadow=true;grp.add(im);}}};}
+const seCat=(A,B,s,n)=>{const out=[];for(let i=0;i<=n;i++){const f=i/n,p=A.clone().lerp(B,f);p.y-=4*s*f*(1-f);out.push(p);}return out;};
+const seCR=(pts,n)=>new T.CatmullRomCurve3(pts,false,'centripetal').getPoints(n);
+
+/* ---------- estructuras de celosía: out(A,B,ala,t), t = fracción de montaje (desde abajo, o a lo largo de la viga) ---------- */
+// pilar de marco de línea: 4 montantes; base 2,72 × 3,40 m (X × Y), 0,89 m a la altura de las vigas (16,37 m); P1 con extensión para
+// el cable de guardia hasta 26,97 m; P2 termina sobre la viga (cortes A y B del plano 11-EL-PL-0002)
+function sePillar(X,Y,ext,out){const hb=16.37,top=ext?26.97:16.97,tw=ext?.07:.42,hw=(h,b)=>h<=hb?b+(.445-b)*h/hb:.445+(tw-.445)*(h-hb)/(top-hb);
+ const lv=[.35,1.75,3.15,4.55,5.95,7.35,8.75,10.27,11.45,12.6,13.75,14.9,16.07,16.67].concat(ext?[17.85,19.0,20.15,21.3,22.45,23.6,24.75,25.9,26.97]:[16.97]);
+ const C=lv.map(h=>{const a=hw(h,1.36),b=hw(h,1.70);return[[a,b],[-a,b],[-a,-b],[a,-b]].map(([dx,dy])=>seW(X+dx,Y+dy,h));});
+ for(let k=0;k<4;k++)out(C[0][k],C[0][(k+1)%4],.06,0);
+ for(let i=0;i<lv.length-1;i++){const P=C[i],Q=C[i+1],t=(lv[i]+lv[i+1])/2/top,up=lv[i]>=hb-.01;
+  for(let k=0;k<4;k++){const k1=(k+1)%4;out(P[k],Q[k],up?.075:.1,t);if(up)(i%2?out(P[k],Q[k1],.045,t):out(P[k1],Q[k],.045,t));else{out(P[k],Q[k1],.05,t);out(P[k1],Q[k],.05,t);}out(Q[k],Q[k1],.045,lv[i+1]/top);}}}
+// viga de celosía de sección rectangular (wv de ancho, wd de alto) entre los centros P0 y P1, con diagonales tipo Warren en las 4 caras
+function seTruss(P0,P1,wv,wd,out){const d=P1.clone().sub(P0),L=d.length();d.divideScalar(L);const s=new T.Vector3().crossVectors(sUP,d).normalize(),n=Math.max(2,Math.round(L/1.25));
+ const pt=(f,a,b)=>P0.clone().addScaledVector(d,L*f).addScaledVector(s,a*wv/2).add(V(0,b*wd/2,0)),Q=[[1,1],[-1,1],[-1,-1],[1,-1]];
+ for(let i=0;i<n;i++){const f0=i/n,f1=(i+1)/n,t=(f0+f1)/2,a=i%2?f0:f1,b=i%2?f1:f0;
+  for(const[u,v]of Q)out(pt(f0,u,v),pt(f1,u,v),.06,t);
+  out(pt(a,1,-1),pt(b,1,1),.04,t);out(pt(a,-1,-1),pt(b,-1,1),.04,t);out(pt(a,1,1),pt(b,-1,1),.04,t);out(pt(a,1,-1),pt(b,-1,-1),.04,t);}
+ for(const f of[0,1])for(let k=0;k<4;k++){const[u,v]=Q[k],[u2,v2]=Q[(k+1)%4];out(pt(f,u,v),pt(f,u2,v2),.04,f);}}
+// soporte de pararrayos o de aislador de pedestal (48-ES-PL-0001): celosía de 0,54 m de lado y 2,30 m, placa superior
+function seSupport(X,Y,out){const a=.27,lv=[.32,1.0,1.65,2.3],C=lv.map(h=>[[a,a],[-a,a],[-a,-a],[a,-a]].map(([dx,dy])=>seW(X+dx,Y+dy,h)));
+ for(let k=0;k<4;k++)out(C[0][k],C[0][(k+1)%4],.04,0);
+ for(let i=0;i<3;i++){const t=(lv[i]+lv[i+1])/2/2.3;for(let k=0;k<4;k++){const k1=(k+1)%4;out(C[i][k],C[i+1][k],.065,t);out(C[i][k],C[i+1][k1],.035,t);out(C[i][k1],C[i+1][k],.035,t);out(C[i+1][k],C[i+1][k1],.04,lv[i+1]/2.3);}}}
+// estructura del equipo híbrido: pórticos bajo las tres filas de pasatapas y largueros bajo cada fase; box(A,B,ancho,alto,t)
+function seGisFrame(c,box){for(const[Yr,hr]of[[102.59,2.12],[98.695,3.5],[95.8,2.12]]){for(const sx of[-1,1])box(seW(c+sx*3.4,Yr,.15),seW(c+sx*3.4,Yr,hr),.2,.2,hr/3.6*.9);box(seW(c-3.55,Yr,hr+.1),seW(c+3.55,Yr,hr+.1),.2,.22,hr/3.6);}
+ for(const k of[-1,0,1]){for(const sx of[-1,1])box(seW(c+3*k+sx*.45,94.9,.24),seW(c+3*k+sx*.45,103.5,.24),.16,.16,.05);for(const Y of[96.7,100.6])box(seW(c+3*k,Y,.32),seW(c+3*k,Y,2.17),.16,.16,.55);}}
+
+/* ---------- equipos (solo en el diseño): add(geo,material,matriz,color) ---------- */
+function seHgisEq(c,add,ex){const cE=ex?SE_C.exEq:SE_C.equip,cB=ex?SE_C.exEq:SE_C.box,cC=ex?'#7d8387':SE_C.comp;
+ for(const k of[-1,0,1]){const X=c+3*k,P=(u,h)=>seW(X,102.59-u,h);
+  add(SEG.cyl,SEM.std,sMC(P(-.25,2.37),P(7.04,2.37),.17),cE);
+  for(const[u0,u1]of[[.25,2.55],[4.25,6.55]])add(SEG.cyl,SEM.std,sMC(P(u0,.62),P(u1,.62),.33),cE);
+  for(const u of[.75,2.1,4.7,6.05])add(SEG.cyl,SEM.std,sMC(P(u,.9),P(u,2.25),.25),cE);
+  add(SEG.cyl,SEM.std,sMC(P(3.25,.95),P(3.25,2.05),.28),cE);add(SEG.cyl,SEM.std,sMC(P(3.895,2.37),P(3.895,3.72),.3),cE);
+  for(const u of[-.62,7.41])add(BOXG,SEM.flat,sMA(X,102.59-u,.15,.9,.7,1.15),cB);
+  for(const[u,h0,h1,r,rs]of[[0,2.62,5.05,.13,.21],[6.79,2.62,5.05,.13,.21],[3.895,3.72,6.85,.15,.25]]){
+   if(h0<3)add(BOXG,SEM.std,sMA(X,102.59-u,2.12,.5,.5,h0-2.12),cE);
+   add(SEG.cyl,SEM.std,sMC(P(u,h0),P(u,h1),r),cC);let i=0;for(let h=h0+.08;h<h1-.05;h+=.09,i++)add(SEG.shed,SEM.std,sMS(P(u,h),rs*(i%2?.8:1),.022),cC);
+   add(BOXG,SEM.std,sMA(X,102.59-u,h1,.42,.3,h1>6?.34:.32),SE_C.alu);}}
+ for(const Y of[101.35,96.95])add(BOXG,SEM.flat,sMA(c-1.6,Y,.15,.6,.9,2.0),cB);}
+function seArrEq(X,Y,add,ex){const P=h=>seW(X,Y,h),cC=ex?'#80868a':SE_C.comp;add(SEG.cyl,SEM.std,sMC(P(2.33),P(2.45),.13),SE_C.alu);add(SEG.cyl,SEM.std,sMC(P(2.45),P(4.1),.1),cC);
+ let i=0;for(let h=2.52;h<4.05;h+=.085,i++)add(SEG.shed,SEM.std,sMS(P(h),i%2?.14:.17,.018),cC);
+ add(SEG.cyl,SEM.std,sMC(P(4.1),P(4.17),.12),SE_C.alu);add(SEG.tor,SEM.std,sMS(P(3.98),.36,.36),SE_C.alu);add(BOXG,SEM.flat,sMA(X,Y+.33,1.45,.16,.08,.2),SE_C.box);}
+function seInsEq(X,Y,add){const P=h=>seW(X,Y,h);add(SEG.cyl,SEM.std,sMC(P(2.33),P(2.45),.14),SE_C.alu);add(SEG.cyl,SEM.std,sMC(P(2.45),P(4.48),.085),SE_C.porc);
+ let i=0;for(let h=2.52;h<4.42;h+=.075,i++)add(SEG.shed,SEM.std,sMS(P(h),i%2?.13:.165,.02),SE_C.porc);
+ add(SEG.cyl,SEM.std,sMC(P(4.48),P(4.6),.13),SE_C.alu);add(BOXG,SEM.std,sMA(X,Y,4.6,.18,.3,.1),SE_C.alu);}
+// cadena de anclaje de vidrio (≈15 aisladores) de A a B, con herrajes en los extremos
+function seString(A,B,add,glass){const d=B.clone().sub(A),L=d.length();d.divideScalar(L);const q=new T.Quaternion().setFromUnitVectors(sUP,d);
+ add(SEG.cyl,SEM.std,sMC(A,A.clone().addScaledVector(d,.3),.016),SE_C.alu);add(SEG.cyl,SEM.std,sMC(B.clone().addScaledVector(d,-.3),B,.016),SE_C.alu);
+ const n=15;for(let i=0;i<n;i++){const P=A.clone().addScaledVector(d,.3+(L-.6)*(i+.5)/n);add(SEG.shed,glass,new T.Matrix4().compose(P,q,V(.127,.03,.127)),glass===SEM.ins?'#6d8f88':'#ffffff');}}
+
+/* ---------- piso del predio: plataforma con la pendiente de la N.S.P., patio de gravilla, caminos y cercos ---------- */
+let SE_TEX=null;
+function seTex(){if(SE_TEX)return SE_TEX;const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d');x.fillStyle='#bdb9b0';x.fillRect(0,0,256,256);let s=11;const r=()=>(s=(s*16807)%2147483647)/2147483647;
+ for(let i=0;i<5200;i++){const v=Math.round(150+r()*95);x.fillStyle=`rgba(${v},${v-3},${v-9},${.3+r()*.45})`;x.beginPath();x.arc(r()*256,r()*256,.5+r()*1.5,0,6.2832);x.fill();}
+ const t=new T.CanvasTexture(c);t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=renderer.capabilities.getMaxAnisotropy();return SE_TEX=t;}
+function seSlabGeo(X0,X1,Y0,Y1,h,uv){const ys=[Y0];for(const[y]of SE_NSP)if(y>Y0+.01&&y<Y1-.01)ys.push(y);ys.push(Y1);const P=[],U=[],I=[];
+ for(const Y of ys)for(const X of[X0,X1]){const p=seW(X,Y,h);P.push(p.x,p.y,p.z);U.push(X/uv,Y/uv);}
+ for(let i=0;i<ys.length-1;i++){const a=2*i;I.push(a,a+1,a+2,a+1,a+3,a+2);}
+ const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(P,3));g.setAttribute('uv',new T.Float32BufferAttribute(U,2));g.setIndex(I);g.computeVertexNormals();return g;}
+function seSkirtGeo(X0,X1,Y0,Y1,d){const ys=[Y0];for(const[y]of SE_NSP)if(y>Y0+.01&&y<Y1-.01)ys.push(y);ys.push(Y1);
+ const ring=ys.map(Y=>[X0,Y]).concat(ys.slice().reverse().map(Y=>[X1,Y])),P=[];
+ for(let i=0;i<ring.length;i++){const a=ring[i],b=ring[(i+1)%ring.length],A=seW(a[0],a[1],0),B=seW(b[0],b[1],0),A2=A.clone().add(V(0,-d,0)),B2=B.clone().add(V(0,-d,0));for(const p of[A,B,A2,B,B2,A2])P.push(p.x,p.y,p.z);}
+ const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(P,3));g.computeVertexNormals();return g;}
+function seFenceAdd(segs,h,step,grp,posts){const P=[],L=[];for(const[X0,Y0,X1,Y1]of segs){const len=Math.hypot(X1-X0,Y1-Y0),n=Math.max(1,Math.round(len/step));
+  for(let i=0;i<=n;i++){const X=X0+(X1-X0)*i/n,Y=Y0+(Y1-Y0)*i/n;posts.add(SEG.cyl,SEM.std,new T.Matrix4().compose(seW(X,Y,0),sI,V(.035,h+.1,.035)),'#8c949a');}
+  for(let i=0;i<n;i++){const a=[X0+(X1-X0)*i/n,Y0+(Y1-Y0)*i/n],b=[X0+(X1-X0)*(i+1)/n,Y0+(Y1-Y0)*(i+1)/n],A=seW(a[0],a[1],.05),B=seW(b[0],b[1],.05),A2=seW(a[0],a[1],h),B2=seW(b[0],b[1],h);
+   for(const p of[A,B,A2,B,B2,A2])P.push(p.x,p.y,p.z);L.push(A2,B2);}}
+ const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(P,3));g.computeVertexNormals();grp.add(new T.Mesh(g,SEM.fence));
+ grp.add(new T.LineSegments(new T.BufferGeometry().setFromPoints(L),new T.LineBasicMaterial({color:0x6c757b})));}
+
+/* ---------- lo fijo: predio y patio existente (se arma una vez) ---------- */
+let seObj=null,seGround=null,seEx=null,seExW=null,seDyn=null,seDynW=null;
+function seStatic(){if(seObj)return;seObj=new T.Group();seObj.name='S/E Tineo';scene.add(seObj);
+ seGround=new T.Group();seEx=new T.Group();seExW=new T.Group();seObj.add(seGround,seEx,seExW);
+ const tex=seTex(),gm=c=>{const m=new T.MeshLambertMaterial({color:c,map:tex});return m;};
+ const L=SE_LOT,plat=new T.Mesh(seSlabGeo(L.X0,L.X1,L.Y0,L.Y1,0,6),gm(0xa79e8d));plat.receiveShadow=true;seGround.add(plat);
+ seGround.add(new T.Mesh(seSkirtGeo(L.X0,L.X1,L.Y0,L.Y1,9),SEM.side));
+ const pat=new T.Mesh(seSlabGeo(45.6,147.6,61.8,126.6,.025,3.5),gm(0xd2cfc8));pat.receiveShadow=true;seGround.add(pat);
+ // caminos de tránsito liviano, acceso, estacionamientos y pasaje a la sala de servicios generales
+ for(const[X0,X1,Y0,Y1]of[[3.3,147.1,136,142],[3.3,147.1,62.3,68.3],[9.3,15.3,68.3,136],[20.3,32.1,142,148],[33.1,36.1,142,155]]){const m=new T.Mesh(seSlabGeo(X0,X1,Y0,Y1,.05,6),SEM.road);m.receiveShadow=true;seGround.add(m);}
+ // cerco del patio (tipo Acmafor, 2,5 m; las casetas son parte del cerco) y cierre perimetral del predio (2,4 m)
+ const posts=seBatch();
+ seFenceAdd([[45.6,126.6,51.2,126.6],[60.2,126.6,68.4,126.6],[77.4,126.6,84.1,126.6],[94.6,126.6,101.3,126.6],[111.8,126.6,118.5,126.6],[129.0,126.6,147.6,126.6],
+  [147.6,126.6,147.6,61.8],[147.6,61.8,48.6,61.8],[45.6,61.8,45.6,126.6]],2.5,3,seGround,posts);
+ seFenceAdd([[3.3,30,3.3,135.8],[3.3,142.4,3.3,160],[3.3,160,151.6,160],[151.6,160,151.6,30],[151.6,30,3.3,30]],2.4,5,seGround,posts);
+ posts.into(seGround,false);
+ const B=seBatch(),ex=SE_C.ex,oL=(A,Bp,w)=>B.add(LGEO,MAT,sML(A,Bp,w),ex);
+ // marco de línea existente: pilares (P1 en las filas oeste y este, P2 al medio), vigas V1 a 16,37 m y vigas de barras a 10,27 m
+ for(const X of SE_EXC)for(const Y of SE_ROWS){sePillar(X,Y,Y!==97.2,oL);for(const dx of[-1.36,1.36])for(const dy of[-1.7,1.7])B.add(BOXG,SEM.flat,sMA(X+dx,Y+dy,-.05,.85,.85,.4),SE_C.exC);}
+ for(const Y of SE_ROWS)for(let i=1;i<SE_EXC.length-1;i++)seTruss(seW(SE_EXC[i]+.445,Y,16.37),seW(SE_EXC[i+1]-.445,Y,16.37),.89,.6,oL);
+ for(const X of[53.6,88.0,139.6])for(const[Y0,Y1]of[[117.287,98.113],[96.287,77.113]])seTruss(seW(X,Y0,10.27),seW(X,Y1,10.27),.89,.6,oL);
+ // diagonales 1 a 3 existentes: equipo compacto (simplificado), pararrayos en ambos lados
+ for(const c of SE_EXD){B.add(BOXG,SEM.flat,sMA(c,97.25,-.1,4.2,13.9,.25),SE_C.exC);B.add(BOXG,SEM.flat,sMA(c,97.25,.15,2.9,12.9,1.75),SE_C.exEq);
+  for(const k of[-1,0,1])B.add(SEG.cyl,SEM.std,sMC(seW(c+.95*k,103.6,2.3),seW(c+.95*k,90.9,2.3),.33),SE_C.exEq);
+  for(const[Y,dY]of[[104,1.3],[101,1.1],[93.5,-1.1],[90.5,-1.4]])for(const sx of[-1,1]){const A=seW(c+sx*.9,Y,2.6),Bt=seW(c+sx*2.6,Y+dY,6.1);B.add(SEG.cyl,SEM.std,sMC(A,Bt,.15),'#80868a');B.add(BOXG,SEM.std,sMA(c+sx*2.6,Y+dY,6.1,.35,.35,.3),SE_C.alu);}
+  for(const Ya of[122.6,71.8])for(const X of[c-4,c,c+4]){seSupport(X,Ya,oL);B.add(BOXG,SEM.flat,sMA(X,Ya,2.3,.62,.62,.025),ex);B.add(BOXG,SEM.flat,sMA(X,Ya,-.05,.85,.85,.37),SE_C.exC);seArrEq(X,Ya,B.add,1);}}
+ // casetas de las diagonales 1 a 3, sala de servicios generales y otros recintos existentes
+ for(const x0 of[84.4,101.6,118.8]){B.add(BOXG,SEM.flat,sMA(x0+3.55,129.7,0,7.1,6.2,3.2),SE_C.exWall);B.add(BOXG,SEM.flat,sMA(x0+3.55,129.7,3.2,7.6,6.7,.2),SE_C.exRoof);B.add(BOXG,SEM.flat,sMA(x0+7.11,130.5,0,.04,1.0,2.1),SE_C.door);}
+ for(const[X0,X1,Y0,Y1,h]of[[48.3,60.8,144.5,154.4,4.2],[61.0,63.6,154.4,157.4,3.0],[41.0,45.3,144.5,150.5,3.2],[41.5,45.3,150.8,153.4,2.6]]){B.add(BOXG,SEM.flat,sMA((X0+X1)/2,(Y0+Y1)/2,0,X1-X0,Y1-Y0,h),SE_C.bld);B.add(BOXG,SEM.flat,sMA((X0+X1)/2,(Y0+Y1)/2,h,X1-X0+.5,Y1-Y0+.5,.22),SE_C.exRoof);}
+ B.into(seEx);
+ // barras principales 1 y 2 (existentes, a 10,27 m) y tendidos de las diagonales existentes, simplificados
+ const W={P:[],N:[],I:[]},Sb=seBatch();
+ for(const Y of SE_B1.concat(SE_B2)){for(const[a,b,s]of[[56.845,84.755,.45],[91.245,136.355,.9]])tubeAppend(W,seCat(seW(a,Y,10.17),seW(b,Y,10.17),s,24),.03);
+  for(const[a,b]of[[54.045,56.845],[87.555,84.755],[88.445,91.245],[139.155,136.355]])Sb.add(SEG.cyl,SEM.ins,sMC(seW(a,Y,10.2),seW(b,Y,10.17),.09),'#ffffff');}
+ for(const c of SE_EXD)for(const X of[c+5,c,c-5]){for(const[a,b]of[[114.755,100.645],[93.755,79.645]])tubeAppend(W,seCat(seW(X,a,16.22),seW(X,b,16.22),1.6,24),.022);
+  for(const[a,b]of[[117.755,114.755],[118.645,121.645],[97.645,100.645],[96.755,93.755],[76.645,79.645],[75.755,72.755]])Sb.add(SEG.cyl,SEM.ins,sMC(seW(X,a,16.27),seW(X,b,16.22),.085),'#ffffff');}
+ const wm=tubeMesh(W,SEM.exCond);if(wm)seExW.add(wm);Sb.into(seExW);}
+
+/* ---------- lo nuevo: paños Ancud 1 y Ancud 2, con el avance de la web (o completo en el diseño) ---------- */
+function seBuild(){seStatic();if(seDyn){seObj.remove(seDyn);seDyn.traverse(o=>{if(o.isInstancedMesh)o.dispose();else if(o.geometry&&o.geometry!==SEG.cyl)o.geometry.dispose();});}
+ seDyn=new T.Group();seDynW=new T.Group();seDyn.add(seDynW);seObj.add(seDyn);
+ const B=seBatch(),steel=seSteel(),des=!seWeb();
+ const L=(st)=>(A,Bp,w,t)=>{const k=seMk(st,t);if(k!=='g')B.add(LGEO,MAT,sML(A,Bp,w),seCol(steel,k));};
+ const BX=(st)=>(A,Bp,w,h,t)=>{const k=seMk(st,t);if(k!=='g')B.add(BOXG,MAT,sMB(A,Bp,w,h),seCol(steel,k));};
+ // fundación: terminada maciza; en ejecución translúcida; sin avance no se dibuja
+ const fun=(id,boxes,cyls)=>{const st=seSt('fun|'+id);if(st.k==='g')return;const mat=st.des||st.pa>=.9995?SEM.flat:SEM.ghost,c=seCol(SE_C.conc,st.k);
+  for(const b of boxes)B.add(BOXG,mat,sMA(...b),c);for(const[X,Y,r,h0,h1]of cyls||[])B.add(SEG.cyl,mat,new T.Matrix4().compose(seW(X,Y,h0),sI,V(r,h1-h0,r)),c);};
+ // material en sitio (prearmado) mientras la estructura no tiene montaje
+ const pile=(st,X,Y,len)=>{if(st.des||st.ma>1e-6||st.pa<=1e-6)return;const c=seCol(steel,st.k);for(let i=0;i<4;i++)B.add(BOXG,MAT,sMA(X,Y+(i%2)*.22,.06+i*.12,Math.max(.6,len-i*.35),.26,.11),c);};
+ const eq=des?B.add:null;
+ // pilares y sus fundaciones (dos bloques por pilar: oeste y este)
+ for(const[id,Y,ext,fw]of SE_PIL){fw.forEach((f,j)=>{const dy=j?-1.7:1.7;fun(f,[[70.8,Y+dy,-.15,3.6,1.5,.18],[69.44,Y+dy,-.05,.85,.85,.4],[72.16,Y+dy,-.05,.85,.85,.4]]);});
+  const st=seSt('est|'+id);if(st.k!=='g'){sePillar(70.8,Y,ext,L(st));pile(st,73.6,Y+2.4,6);}}
+ for(const[id,Y,X0,X1]of SE_VIG){const st=seSt('est|'+id);if(st.k==='g')continue;seTruss(seW(X0,Y,16.37),seW(X1,Y,16.37),.89,.6,L(st));pile(st,(X0+X1)/2,Y+(Y===76.2?-3:3),8);}
+ // equipo híbrido: losa (F4.x), estructura (ES1-x) y equipo
+ for(const[id,f,c]of SE_HIS){fun(f,[[c,95.5,-.25,7.0,17.0,.4]]);const st=seSt('est|'+id);if(st.k!=='g'){seGisFrame(c,BX(st));pile(st,c-5,92.5,3);}if(eq)seHgisEq(c,eq);}
+ // pararrayos y aisladores de pedestal: fundación, soporte y equipo
+ for(const[id,f,X]of SE_PRA){fun(f,[[X,123.2,-.15,1.6,1.6,.18],[X,123.2,-.05,.8,.8,.37]]);const st=seSt('est|'+id);if(st.k!=='g'){seSupport(X,123.2,L(st));const k=seMk(st,1);if(k!=='g')B.add(BOXG,MAT,sMA(X,123.2,2.3,.62,.62,.025),seCol(steel,k));pile(st,X,124.6,2.4);}if(eq)seArrEq(X,123.2,eq);}
+ for(const[id,f,X,Y]of SE_AIS){fun(f,[[X,Y,-.15,1.3,1.3,.18],[X,Y,-.05,.7,.7,.37]]);const st=seSt('est|'+id);if(st.k!=='g'){seSupport(X,Y,L(st));const k=seMk(st,1);if(k!=='g')B.add(BOXG,MAT,sMA(X,Y,2.3,.62,.62,.025),seCol(steel,k));pile(st,X+1.1,Y,2.4);}if(eq)seInsEq(X,Y,eq);}
+ // casetas N4 y N5: pilas, piso, muros (suben con el montaje) y techo a dos aguas
+ for(const[id,nm,x0]of SE_CAS){sePilas(x0).forEach(([X,Y],i)=>fun(nm+'-Pila '+(i+1),[],[[X,Y,.3,-.2,.3]]));
+  const st=seSt('est|'+id);if(st.k==='g')continue;const f=st.des?1:st.ma,k=seMk(st,Math.min(1,Math.max(st.mb,1e-3))),cw=seCol(SE_C.wall,st.k),Xc=x0+3,Yc=128.25;
+  B.add(BOXG,SEM.flat,sMA(Xc,Yc,.3,6.1,3.4,.15),seCol(SE_C.conc,st.k));
+  if(f>1e-6)B.add(BOXG,SEM.flat,sMA(Xc,Yc,.45,6.0,3.3,2.3*Math.min(1,f)),cw);
+  if(f>=.9995){const th=Math.atan2(.33,1.85),cr=seCol(SE_C.roof,st.k);for(const sg of[1,-1])B.add(BOXG,SEM.flat,new T.Matrix4().compose(seW(Xc,Yc+sg*.925,2.885),new T.Quaternion().setFromEuler(new T.Euler(0,0,sg*th)),V(1.88,.06,6.4)),cr);
+   B.add(BOXG,SEM.flat,sMA(x0+6.02,128.6,.45,.04,.95,2.1),seCol(SE_C.door,st.k));B.add(BOXG,SEM.flat,sMA(Xc+1.4,Yc+1.78,1.7,.8,.28,.6),seCol(SE_C.box,st.k));}
+  else pile(st,Xc,131.2,4);void k;}
+ B.into(seDyn);
+ // cadenas de anclaje del vano ML TINEO – 1 en la viga del marco: van con el tendido de ese vano en la web
+ const G=seBatch(),Wt={P:[],N:[],I:[]},glass=SEM.glass;
+ for(const bay of SE_BAY){const F=SE_FX(bay.c);for(let p=0;p<3;p++){const k=bay.side<0?p:2-p,X=F.s[k];if(seLineK(bay.side,p)==='g')continue;seString(seW(X,118.645,16.27),seW(X,121.645,16.22),G.add,glass);}}
+ // diseño: conexiones de alta tensión de los paños nuevos (cortes A y B) y cable de guardia (por otros)
+ if(des)for(const bay of SE_BAY){const c=bay.c,F=SE_FX(c);
+  for(let k=0;k<3;k++){const X=F.s[k],Xh=F.h[k],Xa=F.a[k],Xb=F.b[k],P=(Y,h,x)=>seW(x??X,Y,h);
+   for(const[a,b]of[[117.755,114.755],[97.645,100.645],[96.755,93.755],[76.645,79.645]])seString(P(a,16.27),P(b,16.22),G.add,glass);
+   tubeAppend(Wt,seCR([P(121.645,16.22),P(121.2,15.0),P(120.0,13.7),P(118.2,13.3),P(116.4,13.7),P(115.2,15.0),P(114.755,16.22)],40),.016);
+   tubeAppend(Wt,seCR([P(121.645,16.22),P(122.3,13.0,X+(Xa-X)*.2),P(122.9,8.5,X+(Xa-X)*.6),P(123.2,4.32,Xa)],36),.016);
+   const sW=[],sE=[];for(const dx of[-.2,.2]){const a=seCat(P(114.755,16.22,X+dx),P(100.645,16.22,X+dx),1.6,30),b=seCat(P(93.755,16.22,X+dx),P(79.645,16.22,X+dx),1.6,30);tubeAppend(Wt,a,.016);tubeAppend(Wt,b,.016);sW.push(a);sE.push(b);}
+   const on=(arr,Y,a,b)=>arr[0][Math.round((a-Y)/(a-b)*30)];
+   tubeAppend(Wt,seCR([on(sW,100.95,114.755,100.645),P(100.3,11.6,(X+Xh)/2),P(98.8,7.33,Xh)],30),.016);
+   tubeAppend(Wt,seCR([on(sE,93.5,93.755,79.645),P(94.7,10.6,(X+Xh)/2),P(95.7,5.5,Xh)],30),.016);
+   const tp=on(sE,SE_B2[k],93.755,79.645);tubeAppend(Wt,[tp,P(SE_B2[k],seBusH(X)+.08)],.016);
+   const b1=k===0?[P(SE_B1[0],10.1,Xb),P(112.8,7.4,Xb),P(111.5,5.1,Xb),P(110.6,4.72,Xb),P(108.35,4.7,Xb),P(106.1,4.72,Xb),P(104.4,5.0,(Xb+Xh)/2),P(102.59,5.5,Xh)]
+    :k===1?[P(SE_B1[1],10.1,Xb),P(108.5,7.3,Xb),P(107.1,5.0,Xb),P(106.1,4.72,Xb),P(104.4,4.95,Xb),P(102.59,5.5,Xh)]:[P(SE_B1[2],10.1,Xb),P(104.6,8.1,Xb),P(103.5,6.2,Xb),P(102.59,5.5,Xh)];
+   tubeAppend(Wt,seCR(b1,36),.016);}}
+ if(des){const gw=[];const pt=(X,Y)=>seW(X,Y,26.97);for(const s of[seCat(pt(70.8,118.2),pt(70.8,76.2),.9,24),seCat(pt(53.6,118.2),pt(70.8,118.2),.4,12),seCat(pt(70.8,118.2),pt(88.0,118.2),.4,12),seCat(pt(53.6,76.2),pt(70.8,76.2),.4,12),seCat(pt(70.8,76.2),pt(88.0,76.2),.4,12)])for(let i=0;i<s.length-1;i++)gw.push(s[i],s[i+1]);
+  seDynW.add(new T.LineSegments(new T.BufferGeometry().setFromPoints(gw),new T.LineBasicMaterial({color:0x6b5a7d})));}
+ G.into(seDynW);const tm=tubeMesh(Wt,HWM.cond);if(tm)seDynW.add(tm);
+ seSync();}
+const seBusH=X=>{const[a,b,s]=X<88?[56.845,84.755,.45]:[91.245,136.355,.9],f=Math.max(0,Math.min(1,(X-a)/(b-a)));return 10.17-4*s*f*(1-f);};
+// clase de la fase p del lado side en el vano ML TINEO – 1 (la misma regla que los conductores de la línea)
+function seLineK(side,p){if(!seWeb()||typeof SPD!=='function'||!SE_ML)return'b';const ch=side<0?cB:cA,i=ch.indexOf(SE_ML),b=ch[i+1];if(!b)return'b';
+ const sd=SPD(SE_ML,b,ch);if(!sd)return'b';if(sd.nd)return'g';const x=sd.ph[p];if(!x||x[1]<=1e-6)return'g';const k=clsOf(x);return k==='r'?'g':k;}
+function seSync(){if(!seObj)return;seGround.visible=state.corr;seExW.visible=state.cond;if(seDynW)seDynW.visible=state.cond;}
+
+/* ---------- rótulos de los ítems al acercarse (con la estructura ML TINEO elegida o en la vista «S/E Tineo») ---------- */
+const SE_POS=[['P01-1',['F1B.1','F1B.2'],70.8,118.2,27.6],['P02',['F1A.2','F1A.1'],70.8,97.2,17.6],['P01-2',['F1.2','F1.1'],70.8,76.2,27.6]]
+ .concat(SE_VIG.map(([id,Y,a,b])=>[id,[],(a+b)/2,Y,17.25]),SE_HIS.map(([id,f,c])=>[id,[f],c,99.2,7.8]),SE_PRA.map(([id,f,X])=>[id,[f],X,123.2,4.75]),
+  SE_AIS.map(([id,f,X,Y])=>[id,[f],X,Y,5.05]),SE_CAS.map(([id,nm,x0])=>[id,[1,2,3,4,5,6].map(i=>nm+'-Pila '+i),x0+3,128.25,3.5]));
+document.head.append(Object.assign(document.createElement('style'),{textContent:'.selab{position:absolute;left:0;top:0;font-size:10.5px;line-height:1.25;font-weight:600;white-space:nowrap;pointer-events:none;padding:1px 5px;border-radius:4px;color:#fff;background:var(--c);opacity:.92;box-shadow:0 0 0 1px rgba(255,255,255,.7);font-variant-numeric:tabular-nums}'}));
+const SEL=[],sev=V(0,0,0);
+function seLabTxt(id,fw){const ff2=v=>(Math.round(v*10)/10).toLocaleString('es-CL');if(!seWeb())return[id,'#55656d'];
+ const st=seSt('est|'+id);if(st.k!=='g')return[id+' · '+ff2(st.pa*100)+' %',st.pa>=.9995?'#5a46c8':st.ma>1e-6?'#7a6ad6':'#d99a00'];
+ let n=0,s=0,done=0;for(const f of fw){const x=seSt('fun|'+f);if(x.k!=='g'){n++;s+=x.pa;if(x.pa>=.9995)done++;}}if(!n)return null;
+ return[(fw.length>1?fw[0].replace(/\.\d+$|-Pila 1$/,'')+(fw.length>2?' (pilas)':'')+' · '+done+'/'+fw.length:fw[0]+' · '+ff2(s/n*100)+' %'),done===fw.length?'#0f8a1f':'#4aa35a'];}
+// rótulos en pantalla (w × h): [texto, color, x, y], sin encimarse
+function seLabList(w,h){const out=[],s=ST[state.sel];if(!(state.lab&&SE_ML&&(s===SE_ML||(typeof mode!=='undefined'&&mode==='se'))))return out;
+ if(seW(86,100,0).distanceTo(cam.position)>=330)return out;const placed=[];
+ for(const[id,fw,X,Y,hh]of SE_POS){const t=seLabTxt(id,fw);if(!t)continue;sev.copy(seW(X,Y,hh)).project(cam);if(sev.z<-1||sev.z>1||Math.abs(sev.x)>1.02||Math.abs(sev.y)>1.02)continue;
+  const x=(sev.x+1)/2*w,y=(1-sev.y)/2*h,lw=t[0].length*6.1+12;if(placed.some(([px,py,pw])=>Math.abs(px-x)<(lw+pw)/2+3&&Math.abs(py-y)<17))continue;placed.push([x,y,lw]);out.push([t[0],t[1],x,y]);}
+ return out;}
+function seLabels(){let n=0;
+ for(const[tx,c,x,y]of seLabList(view.clientWidth,view.clientHeight)){let el=SEL[n];if(!el){el=SEL[n]=document.createElement('div');el.className='selab';view.append(el);}
+  if(el.textContent!==tx)el.textContent=tx;el.style.setProperty('--c',c);el.style.transform=`translate(${x}px,${y}px) translate(-50%,-100%)`;el.style.display='';n++;}
+ for(let i=n;i<SEL.length;i++)SEL[i].style.display='none';}
+function seTick(){seSync();seLabels();}
+
+/* ---------- vista «S/E Tineo»: el patio desde el suroeste, con el marco de línea al frente ---------- */
+function seView(opt={}){const go=seW(84,100,5),r=165,t2=-.9,p2=1.02;if(opt.instant){target.copy(go);R=r;th=t2;ph=p2;anim=null;}else flyTo(go,r,t2,p2);}
+// toque dentro del patio: elige el marco ML TINEO (su ficha muestra la S/E)
+function sePick(x,y,w,h){if(!SE_ML)return false;const q=[[45.6,61.8],[147.6,61.8],[147.6,126.6],[45.6,126.6]].map(([X,Y])=>{const p=seW(X,Y,0).project(cam);return p.z>1||p.z<-1?null:[(p.x+1)/2*w,(1-p.y)/2*h];});
+ if(q.some(p=>!p))return false;let inside=false;for(let i=0,j=3;i<4;j=i++){const[xi,yi]=q[i],[xj,yj]=q[j];if((yi>y)!==(yj>y)&&x<(xj-xi)*(y-yi)/(yj-yi)+xi)inside=!inside;}return inside;}
+
+/* ---------- resumen para la ficha y la leyenda (web) ---------- */
+function seSum(){const S=seWeb()&&PG.d.se;if(!S)return null;const A=S.a||{},Bm=S.b||A,G={};
+ for(const it of SE_IT){const gk=it.cat==='est'&&(it.grp==='n4'||it.grp==='n5')?'est|cas':it.cat==='fun'&&(it.grp==='n4'||it.grp==='n5')?'fun|cas':it.cat+'|'+it.grp;
+  const g=G[gk]||(G[gk]={n:0,done:0,a:0,b:0});const a=(A[it.key]||[0])[0]||0,b=(Bm[it.key]||[0])[0]||0;g.n++;g.a+=a;g.b+=Math.min(b,a);if(a>=99.95)g.done++;}
+ let per=0;for(const it of SE_IT){const a=(A[it.key]||[0,0]),b=(Bm[it.key]||[0,0]);if((a[0]||0)>(b[0]||0)+.05||(a[1]||0)>(b[1]||0)+.05)per++;}
+ return{G,per,tot:S.tot||null,mm:S.mm||null};}
+function seFichaHtml(){if(!seWeb())return'';const Z=seSum();if(!Z)return'<p class="small muted" style="margin:0">La web todavía no envía el avance de la S/E Tineo a este modelo.</p>';
+ const f1=v=>(Math.round(v*10)/10).toLocaleString('es-CL',{maximumFractionDigits:1}),dl=(a,b)=>{const d=a-b;return d>.05?` <span class="up">+${f1(d)}</span>`:'';};
+ const rows=[['est','pil','Pilares del marco de línea'],['est','vig','Vigas del marco de línea'],['est','gis','Estructuras del equipo híbrido'],['est','pra','Soportes de pararrayos'],['est','ais','Soportes de aisladores'],['est','cas','Casetas N4 y N5'],
+  ['fun','mar','Fundaciones del marco'],['fun','his','Losas del equipo híbrido'],['fun','pra','Fundaciones de pararrayos'],['fun','ais','Fundaciones de aisladores'],['fun','cas','Pilas de las casetas'],['can','can','Canaletas (no se dibujan)'],['dre','dre','Drenajes (no se dibujan)']];
+ const tr=([c,g,t])=>{const x=Z.G[c+'|'+g];if(!x)return'';const a=x.a/x.n,b=x.b/x.n;return`<tr class="s"><td>${t}<div class="bar"><i style="width:${b}%"></i><b style="left:${b}%;width:${Math.max(0,a-b)}%"></b></div></td><td>${x.done}/${x.n} · ${f1(a)} %${dl(a,b)}</td></tr>`;};
+ const tot=Z.tot?`<tr class="g"><td>S/E Tineo · PINE (pesos de la web)</td><td>${f1(Z.tot[1])} %${dl(Z.tot[1],Z.tot[0])}</td></tr>`:'',mm=Z.mm?`<tr class="g"><td>Con los pesos del programa maestro</td><td>${f1(Z.mm[1])} %${dl(Z.mm[1],Z.mm[0])}</td></tr>`:'';
+ return`<span class="est" style="border-color:#55656d;color:#55656d">S/E Tineo 220 kV · paños Ancud 1 y Ancud 2</span>${Z.per?' <span class="est" style="border-color:var(--or);color:var(--or)">'+Z.per+' ítems con avance en el período</span>':''}
+ <table class="at" style="margin-top:8px">${tot}${mm}<tr class="h"><td>Estructuras</td><td>Terminadas · avance</td></tr>${rows.slice(0,6).map(tr).join('')}<tr class="h"><td>Obras civiles</td><td></td></tr>${rows.slice(6).map(tr).join('')}</table>
+ <p class="small muted" style="margin:6px 0 0">Se dibuja lo que mide la pestaña S/E Tineo: fundaciones (translúcidas mientras están en ejecución) y estructuras según su montaje. Los equipos (HGIS, pararrayos y aisladores) y las conexiones no se miden y no se dibujan. El patio existente va en gris.</p>`;}
+function seKeyHtml(){if(!seWeb())return'';const Z=seSum();const sw=c=>`<i style="background:${c}"></i>`;
+ let n=0,d=0;if(Z)for(const k in Z.G)if(k.startsWith('est|')||k.startsWith('fun|')){n+=Z.G[k].n;d+=Z.G[k].done;}
+ return`<span class="kh">S/E Tineo · PINE</span>${sw(SE_C.ex)}<span>Patio existente (simplificado)</span><span></span>${sw(SE_C.conc)}<span>Fundaciones y estructuras terminadas</span><span>${Z?d+' de '+n:''}</span>`;}
+function seHasPer(){const Z=seSum();return!!(Z&&Z.per);}
+
 /* ---------- cámara ---------- */
 const target=V(0,30,0);let th=.9,ph=1.2,R=160,panMode=false;
 function place(){const p=V(target.x+R*Math.sin(ph)*Math.sin(th),target.y+R*Math.cos(ph),target.z+R*Math.sin(ph)*Math.cos(th));cam.position.copy(p);cam.up.set(0,1,0);if(ph<.03)cam.up.set(-Math.sin(th),0,-Math.cos(th));cam.near=Math.max(.3,R/2000);cam.far=Math.max(160000,R*40);cam.updateProjectionMatrix();cam.lookAt(target);}
 let anim=null;function flyTo(tg,r,t2,p2){const s0={t:target.clone(),R,th,ph},t0=performance.now(),dur=matchMedia('(prefers-reduced-motion: reduce)').matches?1:900;
  let dth=(t2??th)-th;dth=Math.atan2(Math.sin(dth),Math.cos(dth));anim=now=>{const f=Math.min(1,(now-t0)/dur),e=f<.5?2*f*f:1-(-2*f+2)**2/2;target.copy(s0.t).lerp(tg,e);R=Math.exp(Math.log(s0.R)+(Math.log(r)-Math.log(s0.R))*e);th=s0.th+dth*e;ph=s0.ph+((p2??ph)-s0.ph)*e;if(f>=1)anim=null;};}
 let mode='linea',viewName='Línea completa';
-const VNAME={linea:'Línea completa',continente:'Continente',cruce:'Cruce Chacao',isla:'Isla',periodo:'Frente del período',torre:'Estructura'};
+const VNAME={linea:'Línea completa',continente:'Continente',cruce:'Cruce Chacao',isla:'Isla',periodo:'Frente del período',torre:'Estructura',se:'S/E Tineo'};
 // encuadre de un grupo de estructuras: la línea queda horizontal en pantalla, de Tineo (izquierda) a Ancud (derecha)
 function fitTo(list,opt={}){if(!list.length)return;
  let cx=0,cz=0,zs=0,hmax=0;for(const s of list){cx+=s.x;cz+=s.w;zs+=s.z;hmax=Math.max(hmax,s.top);}cx/=list.length;cz/=list.length;zs/=list.length;
@@ -1156,11 +1601,13 @@ let FIT_ASP=0;
 const setOfSec=k=>ST.filter(s=>secOf(s)===k);
 function periodList(){if(!PG.d)return[];const set=new Set();for(const s of ST){const t=TS(s);if(t&&t.per&&s.tipo!=='ML')set.add(s.i);}
  for(const ch of[cA,cB])for(let k=0;k<ch.length-1;k++){const a=ch[k],b=ch[k+1],r=vanRec(a,b);if(!r)continue;if(VAN_F.some(f=>(r.a[f]||0)>(r.b[f]||0)+.05)){set.add(a.i);set.add(b.i);}}
+ if(typeof seHasPer==='function'&&seHasPer()&&SE_ML)set.add(SE_ML.i);   // ítems de la S/E Tineo con avance en el período
  return[...set].sort((x,y)=>x-y).map(i=>ST[i]);}
 function frame(opt={}){const s=ST[state.sel],side=s.rot+Math.PI/2+.5;viewName=VNAME[mode]||'';
  if(mode==='torre'){viewName='Estructura '+s.n;const go=V(s.x,s.z+s.top*.5,s.w),r=Math.max(110,s.top*2.3);if(opt.instant){target.copy(go);R=r;th=side;ph=1.25;}else flyTo(go,r,side,1.25);}
  else if(mode==='linea')fitTo(ST,{...opt,ph:.88});
- else if(mode==='periodo'){const l=periodList();if(!l.length){toast(PG.d?'No hay avance registrado en el período elegido.':'Aún no hay datos de avance.');return false;}
+ else if(mode==='se'){viewName='S/E Tineo';if(SE_ML&&state.sel!==SE_ML.i){state.sel=SE_ML.i;lodC=null;lodKey='';info();buildNear();}seView(opt);}
+ else if(mode==='periodo'){const l=periodList();if(!l.length){toast(PG.full?'En el modelo completo no hay frente del período: elige «Según avance».':PG.d?'No hay avance registrado en el período elegido.':'Aún no hay datos de avance.');return false;}
   // el frente puede estar en varios lugares: se encuadra el tramo continuo de la línea que los contiene
   fitTo(ST.slice(l[0].i,l[l.length-1].i+1),{...opt,minL:500});}
  else fitTo(setOfSec(mode),{...opt,minL:mode==='cruce'?2600:800});
@@ -1188,7 +1635,7 @@ function labelList(w,h,max=40){const list=[];
 const labColor=s=>{const t=TS(s);if(!t)return colOf(s);if(isPlan())return DEVCOL[t.dev?t.dev.k:'np'];return MKCOL[t.st[1]];};
 function drawLabels(){const w=view.clientWidth,h=view.clientHeight,show=new Set();
  for(const[s,x,y]of labelList(w,h)){show.add(s.i);labs[s.i].style.transform=`translate(${x+3}px,${y}px) translateY(-50%)`;}
- ST.forEach((s,i)=>{const el=labs[i];el.style.display=show.has(i)?'':'none';el.classList.toggle('sel',i===state.sel);const t=TS(s);el.classList.toggle('per',!!(t&&t.per&&hlOn()));el.style.setProperty('--c',labColor(s));});}
+ ST.forEach((s,i)=>{const el=labs[i];el.style.display=show.has(i)?'':'none';el.classList.toggle('sel',i===state.sel);const t=TS(s);el.classList.toggle('per',!!(t&&t.per&&hlOn()));el.style.setProperty('--c',labColor(s));});drawFases();seTick();}
 
 /* ---------- toque o clic sobre una torre: se elige (la cámara no se mueve) ---------- */
 let downAt=null;
@@ -1197,6 +1644,7 @@ function pick(cx,cy){const r=cv.getBoundingClientRect(),x=cx-r.left,y=cy-r.top,w
  for(const s of ST){if(!shown(s))continue;const P=V(s.x,s.z,s.w).project(cam),Q=V(s.x,s.z+s.top,s.w).project(cam);if(P.z>1||Q.z>1||P.z<-1||Q.z<-1)continue;
   const ax=(P.x+1)/2*w,ay=(1-P.y)/2*h,bx=(Q.x+1)/2*w,by=(1-Q.y)/2*h,vx=bx-ax,vy=by-ay,L2=vx*vx+vy*vy,tt=L2>0?Math.max(0,Math.min(1,((x-ax)*vx+(y-ay)*vy)/L2)):0,dd=Math.hypot(x-ax-vx*tt,y-ay-vy*tt);
   if(dd<bd){bd=dd;best=s;}}
+ if(!best&&typeof sePick==='function'&&sePick(x,y,w,h))best=SE_ML;   // patio de la S/E Tineo
  return best;}
 cv.addEventListener('pointerup',e=>{const d=downAt;downAt=null;if(!d||ptrs.size)return;if(Math.hypot(e.clientX-d[0],e.clientY-d[1])>6||performance.now()-d[2]>600)return;const s=pick(e.clientX,e.clientY);if(s&&s.i!==state.sel)select(s.i,false);});
 
@@ -1209,11 +1657,13 @@ function info(){const s=ST[state.sel],t=s.t,dl=document.getElementById('read');
  const tn=document.getElementById('tName');tn.replaceChildren(t.name+' · '+t.uso+' · '+fmt(s.top,1)+' m');if(t.approx){const f=document.createElement('span');f.className='flag';f.textContent='geometría aproximada';tn.append(f);}
  const nx=ST[s.i+1],va=nx?Math.hypot(nx.x-s.x,nx.w-s.w):null,vb=vanoAtras(s);
  const rows=[['Progresiva',fmt(Math.max(0,s.km)/1000,3)+' km'],['Este / Norte',fmt(s.E,1)+' / '+fmt(s.N,1)],['Cota terreno',fmt(s.z,1)+' m s.n.m.'],['Altura total',fmt(s.top,2)+' m']];
- if(s.tipo!=='ML'&&!t.zc)rows.push(['Base',s.base==null?'—':sg(s.base)],['Patas 1 · 2 · 3 · 4',s.legs.map(sg).join(' · ')]);
+ if(s.g&&s.g.jk)rows.push(...jkRows(s));
+ else if(s.tipo!=='ML'&&!t.zc)rows.push(['Base',s.base==null?'—':sg(s.base)],['Patas 1 · 2 · 3 · 4',s.legs.map(sg).join(' · ')]);
  if(t.zc){const L=ZCLEGS[s.n];rows.push(['Patas A · B · C · D',[L[3],L[0],L[1],L[2]].map(v=>v?'+'+v+' m':'0 m').join(' · ')],['Acero (lista L0004)',(L.some(v=>v)?'≈ ':'')+fmt(ZCW[s.n],1)+' t']);}
  if(s.g.tr)rows.push(['Transposición','Anclaje en ambas caras; los puentes cambian cada fase de nivel']);
+ rows.push(...faseRows(s));
  rows.push(['Vano atrás',vb!=null?fmt(vb,1)+' m':'—'],['Vano adelante',va!=null?fmt(va,1)+' m':'—']);
- dl.replaceChildren();rows.forEach(([a,b])=>{const d=document.createElement('dt');d.textContent=a;const e=document.createElement('dd');e.textContent=b;dl.append(d,e);});document.getElementById('srcTxt').textContent='Geometría: '+t.src+'.';
+ dl.replaceChildren();rows.forEach(([a,b])=>{const d=document.createElement('dt');d.textContent=a;const e=document.createElement('dd');e.textContent=b;dl.append(d,e);});document.getElementById('srcTxt').textContent='Geometría: '+t.src+'. Fases: plano STN4324-AD-TIEACD-04-LT-PL-0003-L0001 rev. 3 (C1 a la derecha mirando hacia Ancud).';
  estSel.value=String(state.sel);pgEst();}
 const dTxt=(v1,v0)=>{const d=v1-v0;return d>.05?` <span class="up">+${ff(d)}</span>`:d<-.05?` <span class="muted">−${ff(-d)}</span>`:'';};
 function vanosHtml(s){const seen=new Set(),rows=[];
@@ -1225,8 +1675,9 @@ function vanosHtml(s){const seen=new Set(),rows=[];
   const one=(t,k)=>q?`<tr class="s"><td>${t}</td><td>${ff(r.a[k]||0)} % · prog. ${ff(q[k]||0)} %${dP(r.a[k]||0,q[k]||0)}</td></tr>`:`<tr class="s"><td>${t}</td><td>${ff(r.a[k]||0)} %${dTxt(r.a[k]||0,r.b[k]||0)}</td></tr>`;
   return`<tr class="g"><td>${name}</td><td>${ff(r.len||Math.hypot(b.x-a.x,b.w-a.w))} m</td></tr>${one('Cable piloto','pil')}<tr class="s"><td>Conductor circuito 1</td><td>${cir('1')}</td></tr><tr class="s"><td>Conductor circuito 2</td><td>${cir('2')}</td></tr>${one('Regulación y flechado','fle')}${one('Separadores','esp')}${one('OPGW tendido','opg')}${(r.a.des||0)>0?one('Desviadores de vuelo','des'):''}${(r.a.bal||0)>0?one('Balizas','bal'):''}`;}).join('')+'</table>';}
 function pgEst(){const el=document.getElementById('pgEst'),s=ST[state.sel],btn=document.getElementById('pgFicha');
- btn.hidden=!(EMB&&PG.d&&!PG.d.demo&&s.tipo!=='ML');
- if(!PG.d){el.innerHTML='';return;}
+ const D=PG.d||PG.hold;btn.hidden=!(EMB&&D&&!D.demo&&s.tipo!=='ML');
+ if(!PG.d){el.innerHTML=PG.full?'<p class="small muted" style="margin:0">Modelo completo: la estructura se dibuja según diseño. Para ver su avance, elige «Según avance».</p>':'';return;}
+ if(s===SE_ML){el.innerHTML=seFichaHtml()+vanosHtml(s);return;}
  if(s.tipo==='ML'){el.innerHTML='<p class="small muted" style="margin:0">Marco de línea de la subestación: su avance no se registra por estructura.</p>'+vanosHtml(s);return;}
  const t=TS(s),a=t.a,b=t.b,st=t.st[1];
  if(isPlan()){const r=PG.est.get(s.n),q=planOf(r),dv=t.dev;
@@ -1240,6 +1691,13 @@ function pgEst(){const el=document.getElementById('pgEst'),s=ST[state.sel],btn=d
  el.innerHTML=`<span class="est" style="border-color:${MKCOL[st]};color:${MKCOL[st]}">${STG_TXT[st]}</span>${t.per?' <span class="est" style="border-color:var(--or);color:var(--or)">Con avance en el período</span>':''}
  <table class="at" style="margin-top:8px">${row('g','Obras preliminares','pre')}${row('g','Fundación','fun')}${legs}${row('g','Montaje','mon')}${row('s','Recepción de material','rec')}${row('s','Prearmado','pa')}${row('s','Montaje de estructura','er')}${row('s','Giro y aplome','gi')}${row('s','Torque','to')}${row('g','Tendido en torre','tto')}${row('s','Vestido: cadenas y poleas','ves')}${row('s','Engrapado y retiro de poleas','eng')}${row('s','Puentes y accesorios','pue')}${row('g','OPGW en la torre','otT')}${row('s','Vestido OPGW','ov')}${row('s','Engrampado y amortiguadores','oe')}${row('s','Bajadas, reserva y mufa','ob')}</table>`+vanosHtml(s);}
 function keyBox(){const k=document.getElementById('key');
+ if(PG.full){const sw=(c,st='')=>`<i style="background:${c};${st}"></i>`;k.innerHTML=`<span class="kh">Modelo completo</span>
+  ${sw(STEEL)}<span>Estructuras de acero galvanizado</span><span></span>
+  ${state.paint?sw(ZCRED)+'<span>Torres del cruce ZC-244 con pintura de balizaje</span><span></span>':''}
+  ${sw(PCOL.conc)}<span>Fundaciones</span><span></span>
+  ${sw(isDark()?PCOL.condD:PCOL.cond,'height:3px')}<span>Conductores de los dos circuitos</span><span></span>
+  ${sw(isDark()?'#a98fc0':PCOL.opgw,'height:3px')}<span>OPGW</span><span></span>
+  <span class="kn">Toda la línea como en los planos, aunque aún no esté construida. Los números de fase aparecen al acercarse a la estructura elegida.</span>`;return;}
  if(!PG.d){k.innerHTML='<span class="kn">Esperando los datos de avance de la web.</span>';return;}
  if(isPlan()){const cnt={ade:0,ok:0,lev:0,atr:0,fut:0,np:0};for(const s of ST){if(s.tipo==='ML')continue;const t=TS(s);cnt[t.dev?t.dev.k:'np']++;}
   const sw=(c,st='')=>`<i style="background:${c};${st}"></i>`,dot=(c,fill)=>fill?`<i class="dot" style="background:${c}"></i>`:`<i class="ring" style="border-color:${c}"></i>`;
@@ -1251,7 +1709,7 @@ function keyBox(){const k=document.getElementById('key');
   ${['ade','ok','lev','atr'].map(x=>dot(DEVCOL[x],true)+`<span>${DEVTXT[x]}</span><span>${cnt[x]}</span>`).join('')}
   ${dot(DEVCOL.fut,false)}<span>${DEVTXT.fut}</span><span>${cnt.fut}</span>
   ${dot(DEVCOL.np,false)}<span>${DEVTXT.np}</span><span>${cnt.np}</span>
-  <span class="kn">Programado ${PG.plan==='vig'?'según el programa vigente':'según la línea base'} de los programas de cada contratista cargados en la web, al ${fD(PG.d.hasta)}. Cada tarea se reparte en orden entre las estructuras o vanos que abarca; una actividad sin tarea en los programas cuenta como al día. La desviación de cada estructura usa los pesos de etapa del sector. Lo que no está ejecutado ni programado no se dibuja.</span>`;return;}
+  <span class="kn">Programado ${PG.plan==='vig'?'según el programa vigente':'según la línea base'} de los programas de cada contratista cargados en la web, al ${fD(PG.d.hasta)}. Cada tarea se reparte en orden entre las estructuras o vanos que abarca; una actividad sin tarea en los programas cuenta como al día. La desviación de cada estructura usa los pesos de etapa del sector. Lo que no está ejecutado ni programado no se dibuja. En la S/E Tineo va solo el avance real (los programas no se reparten por ítem).</span>`+seKeyHtml();return;}
  const cnt={sin:0,pre:0,fun:0,funT:0,mon:0,ter:0};let per=0;for(const s of ST){if(s.tipo==='ML')continue;const t=TS(s);cnt[t.st[1]]++;if(t.per)per++;}
  let vt=0,vp=0,vs=0,vper=0;for(const[,r]of PG.van){const c=['c1a','c1b','c1c','c2a','c2b','c2c'].map(f=>r.a[f]||0);if(c.every(x=>x>=99.95))vt++;else if(c.some(x=>x>0))vp++;else vs++;if(VAN_F.some(f=>(r.a[f]||0)>(r.b[f]||0)+.05))vper++;}
  let nd=0;const seen=new Set();for(const ch of[cA,cB])for(let i=0;i<ch.length-1;i++){const q=pk(ch[i],ch[i+1]);if(seen.has(q))continue;seen.add(q);if(!vanRec(ch[i],ch[i+1]))nd++;}
@@ -1270,7 +1728,7 @@ function keyBox(){const k=document.getElementById('key');
   ${sw(isDark()?PCOL.condD:PCOL.cond,'height:3px;opacity:.45')}<span>Tendido parcial</span><span>${vp}</span>
   <i></i><span>Sin conductor (no se muestran)</span><span>${vs}</span>
   ${sw(PCOL.or,'height:3px')}<span>Con avance en el período</span><span>${vper}</span>
-  <span class="kn">Solo se dibuja lo ejecutado. Puntos de colores en la vista lejana; al acercarse se ve cada torre. ${nd?`${nd} vanos sin registro en la web (180–1CA/1CB y 4CA/4CB–181) no se dibujan.`:''}</span>`;}
+  <span class="kn">Solo se dibuja lo ejecutado. Puntos de colores en la vista lejana; al acercarse se ve cada torre. ${nd?`${nd} vanos sin registro en la web (180–1CA/1CB y 4CA/4CB–181) no se dibujan.`:''}</span>`+seKeyHtml();}
 function select(i,fly=true){state.sel=Math.max(0,Math.min(ST.length-1,i));lodC=null;lodKey='';info();buildNear();if(fly)frame();}
 estSel.addEventListener('change',()=>select(+estSel.value));
 document.getElementById('prev').addEventListener('click',()=>select(state.sel-1));
@@ -1335,12 +1793,13 @@ function syncOpt(){if(PG.modo==='plan'&&PG.d&&!hasPlan())PG.modo='acum';
   if(x.dataset.m==='plan'){const off=!!PG.d&&!hasPlan();x.disabled=off||AN.open;x.title=off?'Requiere los programas de los contratistas cargados en la web (pestaña Programas)':'Lo ejecutado contra lo programado a la fecha de corte';}});
  const h=document.getElementById('pgHl');h.checked=PG.hl||PG.modo==='per';h.disabled=PG.modo==='per';document.getElementById('pgHlL').hidden=PG.modo==='plan';
  document.getElementById('pgPlanL').hidden=PG.modo!=='plan';document.querySelectorAll('#pgPlan button').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.p===PG.plan)));
- document.getElementById('cC1').checked=PG.c1der;}
+ document.getElementById('cC1').checked=PG.c1der;
+ const fu=PG.full;document.querySelectorAll('#pgFull button').forEach(x=>x.setAttribute('aria-pressed',String((x.dataset.f==='1')===fu)));document.getElementById('pgVista').hidden=fu;document.getElementById('bAnim').disabled=fu;}
 function applyAll(){TSC.clear();buildFar();buildCond();buildZC();buildMarkers();buildNear();keyBox();info();pgKpi();pgChip();}
 const setPressed=()=>document.querySelectorAll('#views button').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.v===mode)));
 // vista que llega en el enlace (?v3d=…): modo, programado, estructura y cámara exacta
 function applyView(v){if(!v||typeof v!=='object')return;
- if(['acum','per','plan'].includes(v.m))PG.modo=v.m;if(v.p==='lb'||v.p==='vig')PG.plan=v.p;syncOpt();applyAll();
+ if(v.m==='full')setFull(true);else if(['acum','per','plan'].includes(v.m)){setFull(false);PG.modo=v.m;}if(v.p==='lb'||v.p==='vig')PG.plan=v.p;syncOpt();applyAll();
  if(v.e!=null){const i=idx(modId(String(v.e)));if(i>=0)select(i,false);}
  const c=Array.isArray(v.c)?v.c.map(Number):null;
  if(c&&c.length===6&&c.every(isFinite)){anim=null;target.set(c[0],c[1],c[2]);R=Math.min(150000,Math.max(8,c[3]));th=c[4];ph=Math.min(1.55,Math.max(.02,c[5]));mode=VNAME[v.v]?v.v:'libre';viewName=v.v&&VNAME[v.v]?VNAME[v.v]:'Vista del enlace';lodC=null;lodKey='';}
@@ -1348,7 +1807,18 @@ function applyView(v){if(!v||typeof v!=='object')return;
  setPressed();}
 function pgSet(d){if(!d||typeof d!=='object'||!d.est)return;
  if(AN.open){AN.keep.d=d;return;}   // durante la animación, el avance nuevo se aplica al cerrarla
- pgLoad(d);document.getElementById('nodata').hidden=true;syncOpt();applyAll();if(d.view)applyView(d.view);}
+ if(PG.full)PG.hold=d;else pgLoad(d);document.getElementById('nodata').hidden=true;syncOpt();applyAll();if(d.view)applyView(d.view);}
+// «Modelo completo» (diseño, sin filtro de avance) o «Según avance»: el avance que llega mientras tanto se guarda y se aplica al volver
+function setFull(on,quiet){on=!!on;if(on===PG.full)return;if(AN.open)animClose();
+ PG.full=on;if(on){PG.hold=PG.d;PG.d=null;}else{const d=PG.hold;PG.hold=null;if(d)pgLoad(d);}
+ saveOpt();noData();syncOpt();applyAll();if(!quiet&&EMB)try{parent.postMessage({type:'av3d:fullState',on},location.origin);}catch(e){}}
+// aviso sin datos: cargando (dentro de la web) o, abierta sola, demostración o modelo completo
+function noData(){const nd=document.getElementById('nodata');if(PG.d||PG.full){nd.hidden=true;return;}nd.hidden=false;
+ if(EMB){nd.innerHTML='<div><p><b>Cargando el avance…</b></p><p class="small muted" style="margin:0">Los datos vienen de la web de avance.</p></div>';return;}
+ nd.innerHTML='<div><p><b>Esta vista muestra el avance cuando se abre desde la pestaña «Modelo 3D» de la web de avance.</b></p><p class="small muted">Abierta sola, no tiene datos. Puedes ver una demostración con frentes inventados o el modelo completo según diseño.</p><button class="btn pri" id="bDemo">Ver demostración</button> <button class="btn" id="bFull0">Ver el modelo completo</button></div>';
+ document.getElementById('bDemo').addEventListener('click',()=>{pgSet(demoPayload());toast('Datos de demostración: no son el avance real.');});
+ document.getElementById('bFull0').addEventListener('click',()=>setFull(true));}
+document.getElementById('pgFull').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;setFull(b.dataset.f==='1');});
 document.getElementById('pgModo').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;PG.modo=b.dataset.m;saveOpt();syncOpt();applyAll();});
 document.getElementById('pgPlan').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;PG.plan=b.dataset.p;saveOpt();syncOpt();applyAll();});
 document.getElementById('pgHl').addEventListener('change',e=>{PG.hl=e.target.checked;saveOpt();applyAll();});
@@ -1359,11 +1829,12 @@ addEventListener('message',e=>{if(e.origin!==location.origin)return;const m=e.da
  else if(m.type==='av3d:focus'&&m.id!=null){const i=idx(modId(String(m.id)));if(i>=0){select(i,false);mode='torre';setPressed();frame();}}
  else if(m.type==='av3d:png')exportPNG();
  else if(m.type==='av3d:shots')shots(m);
- else if(m.type==='av3d:serie'&&Array.isArray(m.frames))setFrames(m.frames);});
+ else if(m.type==='av3d:serie'&&Array.isArray(m.frames))setFrames(m.frames);
+ else if(m.type==='av3d:setFull')setFull(!!m.on,true);});
 
 /* ---------- enlace a esta vista ---------- */
 function linkURL(){const d=PG.d,L=(d&&d.link)||{},base=L.base||location.href.replace(/modelo3d.*$/,''),q=new URLSearchParams();
- q.set('v3d',mode);q.set('m3d',PG.modo);if(PG.modo==='plan')q.set('p3d',PG.plan);
+ q.set('v3d',mode);q.set('m3d',PG.full?'full':PG.modo);if(!PG.full&&PG.modo==='plan')q.set('p3d',PG.plan);
  if(L.per&&L.per!=='cus')q.set('r3d',L.per);else if(d&&!d.demo){q.set('d3d',d.desde);q.set('h3d',d.hasta);}
  q.set('c3d',[target.x,target.y,target.z].map(v=>Math.round(v)).concat([Math.round(R),+th.toFixed(3),+ph.toFixed(3)]).join(','));
  q.set('e3d',webId(ST[state.sel].n));return base+'?'+q.toString()+'#modelo3d';}
@@ -1383,12 +1854,20 @@ function composeImage(W,H,opt={}){const pr=renderer.getPixelRatio(),w0=view.clie
   x.textBaseline='middle';x.font='600 17px Barlow, "Segoe UI", sans-serif';
   for(const[s,lx0,ly0]of labelList(W/k,H/k,60)){const lx=lx0*k,ly=ly0*k,X=lx/sc+4,Y=ly/sc-12,tx=webId(s.n),tw=x.measureText(tx).width;x.fillStyle=panel;rrect(x,X,Y,tw+14,24,4);x.fill();x.fillStyle=labColor(s);x.fillRect(X,Y,4,24);
    const t=TS(s);if(t&&t.per&&hlOn()){x.strokeStyle=PCOL.or;x.lineWidth=2;rrect(x,X-1,Y-1,tw+16,26,5);x.stroke();}x.fillStyle=ink;x.fillText(tx,X+9,ly/sc+1);}
+  // ítems de la S/E Tineo (como en pantalla)
+  for(const[tx,cl,lx0,ly0]of seLabList(W/k,H/k)){const lx=lx0*k,ly=ly0*k,tw=x.measureText(tx).width,X=lx/sc-tw/2-7,Y=ly/sc-25;x.fillStyle=cl;rrect(x,X,Y,tw+14,22,4);x.fill();x.fillStyle='#fff';x.fillText(tx,X+7,Y+12);}
   const d=PG.d||{},K=d.kpi||{},plan=isPlan(),sgn=v=>(v>=0?'+':'−')+ff(Math.abs(v));
   if(opt.compact){const q=(K.sec||{})[mode],t1=viewName,FA='700 34px "Barlow Semi Condensed", "Arial Narrow", sans-serif',FB='700 30px "Barlow Semi Condensed", sans-serif',FC='600 24px "Barlow Semi Condensed", sans-serif';
    const t2=q?`${ff(q[1])} %`:'',dq=q?q[1]-q[0]:0,t2b=q?(Math.abs(dq)>=.05?`  ${sgn(dq)} pp en el período`:'  sin cambio en el período'):'';
    x.font=FA;const w1=x.measureText(t1).width;x.font=FB;const w2=x.measureText(t2).width;x.font=FC;const w2b=x.measureText(t2b).width;
    x.fillStyle=panel;rrect(x,20,20,Math.max(w1,w2+w2b)+40,q?100:60,10);x.fill();x.strokeStyle=line;x.lineWidth=1;x.stroke();x.textBaseline='alphabetic';
    x.fillStyle=ink;x.font=FA;x.fillText(t1,40,63);if(q){x.font=FB;x.fillText(t2,40,103);x.fillStyle=Math.abs(dq)>=.05?PCOL.or:ink2;x.font=FC;x.fillText(t2b,40+w2,103);}
+   return c;}
+  if(PG.full){const l1='LAT 2×500 kV Tineo – Nueva Ancud · Modelo 3D completo',l2=`Según diseño, sin filtro de avance · ${viewName}`,F1='700 34px "Barlow Semi Condensed", "Arial Narrow", sans-serif',F2='500 21px Barlow, sans-serif';
+   x.font=F1;const w1=x.measureText(l1).width;x.font=F2;const w2=x.measureText(l2).width;x.fillStyle=panel;rrect(x,24,24,Math.max(w1,w2)+44,96,10);x.fill();x.strokeStyle=line;x.lineWidth=1;x.stroke();x.textBaseline='alphabetic';
+   x.fillStyle=ink;x.font=F1;x.fillText(l1,46,70);x.fillStyle=ink2;x.font=F2;x.fillText(l2,46,104);
+   const now=new Date(),p2=n=>String(n).padStart(2,'0'),foot=`Generado el ${p2(now.getDate())}-${p2(now.getMonth()+1)}-${now.getFullYear()} ${p2(now.getHours())}:${p2(now.getMinutes())} · web de avance Tineo–Ancud`;
+   x.textBaseline='middle';x.font='500 17px Barlow, sans-serif';const fw=x.measureText(foot).width;x.fillStyle=panel;rrect(x,Wd-24-fw-24,Hd-24-34,fw+24,34,6);x.fill();x.fillStyle=ink2;x.fillText(foot,Wd-24-fw-12,Hd-24-16);
    return c;}
   let l2,l3,l3b,l3c,l4,l5;
   if(plan){const Q=d.plan[PG.plan]||d.plan.lb||{},L=Q.linea||[0,0],S=Q.sec||{};const cnt={ade:0,ok:0,lev:0,atr:0};for(const s of ST){const t=TS(s);if(t&&t.dev&&cnt[t.dev.k]!=null)cnt[t.dev.k]++;}
@@ -1398,7 +1877,7 @@ function composeImage(W,H,opt={}){const pr=renderer.getPixelRatio(),w0=view.clie
   else{const L=K.linea||[0,0],S=K.sec||{},E=K.est||{},VN=K.van||{};
    l2=d.anim?`Avance al ${fD(d.hasta)} · en naranjo lo ejecutado en la semana · ${viewName}`:`Avance al ${fD(d.hasta)} · período del ${fD(d.desde)} al ${fD(d.hasta)} · ${viewName}${PG.modo==='per'?' · solo el período':''}`;
    l3=`Línea y cruce, terreno: ${ff(L[1])} %`;l3b=Math.abs(L[1]-L[0])>=.05?`  ${sgn(L[1]-L[0])} pp ${d.anim?'en la semana':'en el período'}`:'  sin cambio en el período';l3c=PCOL.or;
-   const sp=k=>S[k]?`${ff(S[k][1])} %`:'—';l4=S.continente?`Continente ${sp('continente')} · Cruce ${sp('cruce')} · Isla ${sp('isla')}`:'';
+   const sp=k=>S[k]?`${ff(S[k][1])} %`:'—';l4=S.continente?`Continente ${sp('continente')} · Cruce ${sp('cruce')} · Isla ${sp('isla')}`+(d.se&&d.se.tot?` · S/E Tineo ${ff(d.se.tot[1])} %`:''):'';
    const cn=(p,n)=>p?`${p[1]} de ${n}${p[1]-p[0]>0?` (+${p[1]-p[0]})`:''}`:'—';l5=E.n?`Fundaciones terminadas ${cn(E.fun,E.n)} · Estructuras terminadas ${cn(E.ter,E.n)} · Vanos tendidos ${cn(VN.ten,VN.n)}`:'';}
   const l1='LAT 2×500 kV Tineo – Nueva Ancud · Avance 3D';
   const mw=(f,t)=>{x.font=f;return t?x.measureText(t).width:0;},F1='700 34px "Barlow Semi Condensed", "Arial Narrow", sans-serif',F2='500 21px Barlow, sans-serif',F3='700 30px "Barlow Semi Condensed", sans-serif',F3b='600 24px "Barlow Semi Condensed", sans-serif';
@@ -1423,11 +1902,11 @@ function composeImage(W,H,opt={}){const pr=renderer.getPixelRatio(),w0=view.clie
  return c;}
 const slugOf=t=>t.normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^A-Za-z0-9]+/g,'_').replace(/^_|_$/g,'');
 function download(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),8000);}
-async function exportPNG(){if(!PG.d){toast('Aún no hay datos de avance para exportar.');return;}
+async function exportPNG(){if(!PG.d&&!PG.full){toast('Aún no hay datos de avance para exportar.');return;}
  const btn=document.getElementById('bPng');btn.disabled=true;btn.textContent='Generando…';
  try{await document.fonts.ready;}catch(e){}
  let c;try{c=composeImage(1920,1080);}finally{btn.disabled=false;btn.textContent='Exportar imagen';}
- const name=`Avance3D_${PG.d.hasta}_${isPlan()?'vs_programa_':''}${slugOf(viewName)}.png`;
+ const name=PG.full?`Modelo3D_completo_${slugOf(viewName)}.png`:`Avance3D_${PG.d.hasta}_${isPlan()?'vs_programa_':''}${slugOf(viewName)}.png`;
  c.toBlob(b=>{if(!b){toast('No se pudo generar la imagen.');return;}download(b,name);toast('Imagen descargada: '+name);},'image/png');}
 document.getElementById('bPng').addEventListener('click',exportPNG);
 
@@ -1435,7 +1914,7 @@ document.getElementById('bPng').addEventListener('click',exportPNG);
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 async function envWait(){for(let i=0;i<60;i++){if(envObj&&envObj.children.length)return true;await sleep(250);}return false;}
 let SHOTS=false;
-async function shots(m){if(SHOTS)return;SHOTS=true;const keep={d:PG.d,modo:PG.modo,t:target.clone(),R,th,ph,mode,sel:state.sel},out=[];
+async function shots(m){if(SHOTS)return;SHOTS=true;const wasFull=PG.full;if(wasFull){PG.full=false;if(PG.hold)pgLoad(PG.hold);PG.hold=null;}const keep={d:PG.d,modo:PG.modo,t:target.clone(),R,th,ph,mode,sel:state.sel},out=[];
  try{try{await document.fonts.ready;}catch(e){}
   if(m.payload){pgLoad(m.payload);}PG.modo='acum';syncOpt();applyAll();await envWait();FIT_ASP=(m.w||1600)/(m.h||900);
   // frente del período: solo si es distinto de la línea completa; si cubre más de la mitad de la línea (varios frentes a la vez),
@@ -1448,12 +1927,12 @@ async function shots(m){if(SHOTS)return;SHOTS=true;const keep={d:PG.d,modo:PG.mo
    const c=small&&i>0?composeImage(1280,720,{k:1.8,compact:true}):composeImage(m.w||1600,m.h||900);out.push({v,name:viewName,url:c.toDataURL('image/jpeg',.88)});}
   parent.postMessage({type:'av3d:shots',id:m.id,imgs:out},location.origin);}
  catch(e){parent.postMessage({type:'av3d:shots',id:m.id,err:String(e&&e.message||e)},location.origin);}
- finally{FIT_ASP=0;if(keep.d)pgLoad(keep.d);PG.modo=keep.modo;syncOpt();applyAll();target.copy(keep.t);R=keep.R;th=keep.th;ph=keep.ph;mode=keep.mode;state.sel=keep.sel;setPressed();lodC=null;lodKey='';SHOTS=false;}}
+ finally{FIT_ASP=0;if(keep.d)pgLoad(keep.d);PG.modo=keep.modo;syncOpt();applyAll();if(wasFull){PG.full=true;PG.hold=PG.d;PG.d=null;syncOpt();applyAll();}target.copy(keep.t);R=keep.R;th=keep.th;ph=keep.ph;mode=keep.mode;state.sel=keep.sel;setPressed();lodC=null;lodKey='';SHOTS=false;}}
 
 /* ---------- animación semana a semana y video ---------- */
 const AN={open:false,all:null,s:0,frames:null,i:0,play:false,t:0,rec:null,keep:null};
 const $a=id=>document.getElementById(id);
-function animOpen(){if(AN.open)return;if(!PG.d){toast('Aún no hay datos de avance.');return;}AN.open=true;AN.keep={d:PG.d,modo:PG.modo};$a('anim').hidden=false;$a('bAnim').setAttribute('aria-pressed','true');
+function animOpen(){if(AN.open)return;if(PG.full){toast('La animación muestra el avance: elige «Según avance».');return;}if(!PG.d){toast('Aún no hay datos de avance.');return;}AN.open=true;AN.keep={d:PG.d,modo:PG.modo};$a('anim').hidden=false;$a('bAnim').setAttribute('aria-pressed','true');
  $a('aDate').textContent='Preparando…';$a('aPlay').disabled=true;$a('aRec').disabled=true;syncOpt();
  if(PG.d.demo||!EMB)setFrames(demoSerie());else parent.postMessage({type:'av3d:serieReq',paso:7},location.origin);}
 function setFrames(fr){if(!AN.open)return;if(!fr.length){toast('No hay avance registrado para animar.');animClose();return;}
@@ -1469,7 +1948,7 @@ function useFrom(s){animPause();AN.s=s;AN.frames=AN.all.slice(s);$a('aIni').valu
 function frameData(i){const F=AN.frames,f=F[i],g=i>0?F[i-1]:null,Z=n=>Array(n).fill(0),est={},van={},base=AN.keep&&AN.keep.d||{};
  for(const id in f.est)est[id]={s:'',a:f.est[id],b:g?(g.est[id]||Z(EST_F.length)):f.est[id]};
  for(const k in f.van)van[k]={s:'',a:f.van[k],b:g?(g.van[k]||Z(VAN_F.length)):f.van[k]};
- return{v:1,anim:true,demo:base.demo,desde:g?addD(g.d,1):f.d,hasta:f.d,f:{est:EST_F,van:VAN_F},est,van,link:base.link,kpi:{linea:[g?g.k:f.k,f.k]}};}
+ return{v:1,anim:true,demo:base.demo,desde:g?addD(g.d,1):f.d,hasta:f.d,f:{est:EST_F,van:VAN_F},est,van,se:{a:f.se||{},b:g?(g.se||{}):(f.se||{})},link:base.link,kpi:{linea:[g?g.k:f.k,f.k]}};}
 function showFrame(i){AN.i=i;$a('aPos').value=i;pgLoad(frameData(i));if(PG.modo==='plan')PG.modo='acum';syncOpt();applyAll();
  const f=AN.frames[i];$a('aDate').textContent=`Semana al ${fD(f.d)} · ${ff(f.k)} %`;}
 function animTick(){if(!AN.play)return;if(AN.i>=AN.frames.length-1){animPause();if(AN.rec)setTimeout(recStop,1500);return;}showFrame(AN.i+1);AN.t=setTimeout(animTick,+$a('aVel').value);}
@@ -1498,6 +1977,7 @@ function recDraw(){const r=AN.rec;if(!r)return;const x=r.x,src=renderer.domEleme
  x.drawImage(src,ox,oy,dw,dh);const dk=isDark(),panel=dk?'rgba(22,30,36,.9)':'rgba(255,255,255,.92)',ink=dk?'#ecf1f4':'#14212b',ink2=dk?'#b4c0c8':'#44525d';
  const vw=view.clientWidth,vh=view.clientHeight,k=dw/vw;x.textBaseline='middle';x.font='600 14px Barlow, sans-serif';
  for(const[s0,lx,ly]of labelList(vw,vh,30)){const X=ox+lx*k+3,Y=oy+ly*k,tx=webId(s0.n),tw=x.measureText(tx).width;x.fillStyle=panel;x.fillRect(X,Y-10,tw+10,20);x.fillStyle=labColor(s0);x.fillRect(X,Y-10,3,20);x.fillStyle=ink;x.fillText(tx,X+6,Y+1);}
+ for(const[tx,cl,lx,ly]of seLabList(vw,vh)){const X=ox+lx*k,Y=oy+ly*k,tw=x.measureText(tx).width;x.fillStyle=cl;x.fillRect(X-tw/2-5,Y-20,tw+10,19);x.fillStyle='#fff';x.fillText(tx,X-tw/2,Y-10);}
  const f=AN.frames&&AN.frames[AN.i];if(!f)return;const g=AN.i>0?AN.frames[AN.i-1]:null;
  x.fillStyle=panel;x.fillRect(16,16,460,104);x.fillStyle=ink;x.font='700 22px "Barlow Semi Condensed", sans-serif';x.textBaseline='alphabetic';x.fillText('LAT 2×500 kV Tineo – Nueva Ancud · Avance',30,46);
  x.font='700 30px "Barlow Semi Condensed", sans-serif';x.fillText(`Semana al ${fD(f.d)}`,30,84);x.font='600 20px Barlow, sans-serif';x.fillStyle=ink2;x.fillText(`Línea y cruce ${ff(f.k)} %`+(g?`  (+${ff(Math.max(0,f.k-g.k))} pp)`:''),30,110);
@@ -1535,6 +2015,13 @@ function demoAt(tf,set='real'){const km=s=>Math.max(0,s.km)/1000,kI=km(ST[idx('1
   if((a.n==='180'&&b.n.startsWith('1C'))||(b.n==='181'&&a.n.startsWith('4C')))continue;   // como en la web: sin registro
   const v=spanV(a,b);if(v.some(x=>x))van[key]=v;}
  return{est,van};}
+// S/E Tineo de demostración: cada ítem avanza en su ventana del período de la demostración (inicio, duración); [ponderado, montaje]
+function demoSE(tf){const o={},P=(id,t0,d,est,cat)=>{const f=Math.max(0,Math.min(1,(tf-t0)/d));if(f<=0)return;o[(cat||(est?'est':'fun'))+'|'+id]=est?[Math.round((15+85*Math.max(0,f-.15)/.85)*10)/10,Math.round(Math.min(1,f/.7)*1000)/10]:[Math.round(f*1000)/10];};
+ ['F1B.1','F1B.2','F1A.2','F1A.1','F1.2','F1.1'].forEach((id,i)=>P(id,.02+i*.05,.25));['F4.2','F4.1'].forEach((id,i)=>P(id,.1+i*.12,.3));
+ for(let i=1;i<=6;i++){P('F2.'+(7-i),.15+i*.04,.2);P('F3.'+(7-i),.2+i*.04,.2);P('N5-Pila '+i,.05,.15);P('N4-Pila '+i,.45,.15);}
+ P('P01-1',.45,.3,1);P('P02',.55,.35,1);P('P01-2',.7,.4,1);P('V01-2',.72,.2,1);P('V01-4',.85,.2,1);P('V01-1',.9,.25,1);P('ES1-2',.6,.3,1);
+ for(let i=4;i<=6;i++){P('ES2-'+i,.55+i*.03,.2,1);P('ES3-'+i,.62+i*.03,.25,1);}P('ES2-1',.92,.2,1);P('ES4-2',.35,.3,1);
+ for(let i=1;i<=9;i++)P('C-'+i,.1+i*.06,.3,0,'can');return o;}
 // avance ponderado aproximado de la demostración (pre 10, fundación 35, montaje 30, tendido 25)
 function demoK(E){let s=0,n=0;for(const s0 of ST){if(s0.tipo==='ML')continue;n++;const v=E.est[webId(s0.n)];if(v)s+=.1*v[0]+.35*v[1]+.3*v[13]+.25*v[14];}return Math.round(s/n*10)/10;}
 function demoPayload(){const now=new Date(),hasta=isoD(now),desde=addD(hasta,-6),est={},van={};
@@ -1549,21 +2036,22 @@ function demoPayload(){const now=new Date(),hasta=isoD(now),desde=addD(hasta,-6)
  let n=0,ter=[0,0],fun=[0,0];for(const s of ST){if(s.tipo==='ML')continue;n++;const a=A.est[webId(s.n)],b=B.est[webId(s.n)];if(a&&a[13]>=99.95)ter[1]++;if(b&&b[13]>=99.95)ter[0]++;if(a&&a[1]>=99.95)fun[1]++;if(b&&b[1]>=99.95)fun[0]++;}
  let vt=[0,0],nv=0;const seen=new Set();for(const ch of[cA,cB])for(let i=0;i<ch.length-1;i++){const key=webId(ch[i].n)+'>'+webId(ch[i+1].n);if(seen.has(key))continue;seen.add(key);nv++;const a=A.van[key],b=B.van[key];if(a&&a.slice(1,7).every(x=>x>=99.95))vt[1]++;if(b&&b.slice(1,7).every(x=>x>=99.95))vt[0]++;}
  const sec=(f)=>({continente:[f(k0),f(k1)],cruce:[38,44],isla:[f(k0)*.5,f(k1)*.5].map(v=>Math.round(v*10)/10)});
- return{v:1,demo:true,desde,hasta,f:{est:EST_F,van:VAN_F},est,van,
+ // % de la S/E como la web: promedio de cada partida con sus pesos (fundaciones 55, estructuras 25, canaletas 15, drenajes 5)
+ const seT=E=>{const N={fun:32,est:25,can:9,dre:4},W={fun:55,est:25,can:15,dre:5},S={fun:0,est:0,can:0,dre:0};for(const k in E)S[k.split('|')[0]]+=E[k][0];let t=0;for(const c in W)t+=W[c]*S[c]/N[c];return Math.round(t)/100;},S1=demoSE(1),S0=demoSE(1-1/DEMO_SEM);
+ return{v:1,demo:true,desde,hasta,f:{est:EST_F,van:VAN_F},est,van,se:{a:S1,b:S0,tot:[seT(S0),seT(S1)],mm:null},
   kpi:{fuente:'demo',linea:[k0,k1],sec:sec(x=>Math.round(x*1.2*10)/10),est:{n,ter,fun},van:{n:nv,ten:vt}},
   plan:{lb:{linea:[kp,k1],sec:{continente:[Math.round(kp*1.2*10)/10,Math.round(k1*1.2*10)/10],cruce:[55,44],isla:[Math.round(kp*.55*10)/10,Math.round(k1*.5*10)/10]}},
    vig:{linea:[kq,k1],sec:{continente:[Math.round(kq*1.2*10)/10,Math.round(k1*1.2*10)/10],cruce:[47,44],isla:[Math.round(kq*.52*10)/10,Math.round(k1*.5*10)/10]}},progs:['programas de demostración']},
   ep:{continente:{pre:17.48,fun:22.5,mon:22.15,ten:37.87},cruce:{pre:14.1,fun:43.5,mon:13.36,ten:29.03},isla:{pre:17.48,fun:22.5,mon:22.15,ten:37.87}}};}
-function demoSerie(){const hasta=isoD(new Date()),out=[];for(let i=0;i<=DEMO_SEM;i++){const tf=i/DEMO_SEM,A=demoAt(tf);out.push({d:addD(hasta,-7*(DEMO_SEM-i)),est:A.est,van:A.van,k:demoK(A)});}return out;}
+function demoSerie(){const hasta=isoD(new Date()),out=[];for(let i=0;i<=DEMO_SEM;i++){const tf=i/DEMO_SEM,A=demoAt(tf);out.push({d:addD(hasta,-7*(DEMO_SEM-i)),est:A.est,van:A.van,se:demoSE(tf),k:demoK(A)});}return out;}
 window.addEventListener('resize',()=>{});
 setTimeout(()=>{syncOpt();buildFar();buildZC();buildCond();buildCorr();loadEnv();bg();MKM.uniforms.uBg.value.set(isDark()?'#161e24':'#ffffff');buildMarkers();keyBox();pgKpi();select(state.sel,false);
  frame({instant:true});setPressed();
  document.getElementById('busy').remove();window.__line={ST,cA,cB,ready:true};
  const nd=document.getElementById('nodata'),qs=new URLSearchParams(location.search);
- const showDemo=()=>{pgSet(demoPayload());toast('Datos de demostración: no son el avance real.');};
- if(qs.has('demo'))showDemo();
- else if(EMB){nd.hidden=false;nd.innerHTML='<div><p><b>Cargando el avance…</b></p><p class="small muted" style="margin:0">Los datos vienen de la web de avance.</p></div>';try{parent.postMessage({type:'av3d:ready'},location.origin);}catch(e){}}
- else{nd.hidden=false;nd.innerHTML='<div><p><b>Esta vista muestra el avance cuando se abre desde la pestaña «Modelo 3D» de la web de avance.</b></p><p class="small muted">Abierta sola, no tiene datos. Puedes ver una demostración con frentes inventados.</p><button class="btn pri" id="bDemo">Ver demostración</button></div>';document.getElementById('bDemo').addEventListener('click',showDemo);}
+ if(qs.has('demo')){if(PG.full)setFull(false,true);pgSet(demoPayload());toast('Datos de demostración: no son el avance real.');}
+ else noData();
+ if(EMB)try{parent.postMessage({type:'av3d:ready',full:PG.full},location.origin);}catch(e){}
  let fr=0;(function loop(now){if(anim)anim(now);place();ENV.tick(now);markerTick();if(!anim&&++fr%20===0)lodCheck();renderer.render(scene,cam);if(AN.rec)recDraw();drawLabels();requestAnimationFrame(loop);})(performance.now());},30);
 }
 </script>
