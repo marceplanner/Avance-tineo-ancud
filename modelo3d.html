@@ -122,7 +122,7 @@ summary{cursor:pointer;font-family:var(--f-disp);font-weight:600;font-size:14px;
 <button data-v="torre" aria-pressed="false" title="Acerca la estructura elegida">Estructura</button>
 <button data-v="se" aria-pressed="false" title="Patio de la S/E Tineo con los paños Ancud 1 y Ancud 2 y su avance">S/E Tineo</button>
 </div>
-<div class="hint">Arrastra: girar · rueda: zoom · Shift + arrastre: mover · toca una torre o el patio de la S/E para ver su avance</div>
+<div class="hint">Arrastra: girar · rueda o pellizco: zoom · Shift + arrastre o dos dedos: mover · toca una torre, su número o el patio de la S/E para ver su avance</div>
 <div class="nodata" id="nodata" hidden></div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 </div>
@@ -648,12 +648,24 @@ const LGEO=(()=>{const t=.16,pos=[],nor=[],ix=[];for(const[x0,y0,x1,y1]of[[0,0,1
 const MAT=new T.MeshStandardMaterial({color:0xffffff,metalness:.35,roughness:.55,envMapIntensity:.55});
 const TUBE=(()=>{const g=new T.CylinderGeometry(.5,.5,1,12,1);g.translate(0,.5,0);g.rotateX(Math.PI/2);return g})(),PAINT=new T.MeshStandardMaterial({color:0xffffff,metalness:.15,roughness:.6});
 let nearObj=new T.Group();scene.add(nearObj);
+// Libera la memoria de video de un grupo que se reemplaza al rearmar la vista: búferes de instancias, geometrías que la escena ya no
+// usa (las compartidas que siguen en uso quedan), materiales creados en el armado (los del módulo son anteriores a MAT0) y placas de
+// torres que ya no se ven (salen de la caché TEXC con su textura). Se hace después del armado, cuando la escena nueva ya está completa.
+let MAT0=Infinity;const FREEQ=[];
+function freeTree(root){if(!root)return;const used=new Set(),add=m=>{if(m)for(const x of(Array.isArray(m)?m:[m]))used.add(x);};scene.traverse(o=>{if(o.geometry)used.add(o.geometry);add(o.material);});
+ root.traverse(o=>{if(o.isInstancedMesh&&o.dispose)o.dispose();if(o.geometry&&!used.has(o.geometry))o.geometry.dispose();
+  const m=o.material;if(m)for(const x of(Array.isArray(m)?m:[m])){if(used.has(x))continue;const u=x.userData||{};
+   if(u.tex!=null){TEXC.delete(u.tex);if(x.map)x.map.dispose();x.dispose();}   // placa de una torre que ya no se ve: sale de la caché con su textura
+   else if(x.id>MAT0&&!u.keep)x.dispose();}});}
+function queueFree(root){if(!root)return;FREEQ.push(root);if(FREEQ.length===1)setTimeout(()=>{while(FREEQ.length)freeTree(FREEQ.shift());},0);}
+
 const _Z=V(0,0,1),_X=V(1,0,0),_Y=V(0,1,0),_M=new T.Matrix4(),UP=V(0,1,0);
 let lodC=null;
 function nearSet(){const c=lodC||V(ST[state.sel].x,0,ST[state.sel].w),r=Math.max(900,Math.min(2600,R*2.2));
  const l=ST.map(s=>[Math.hypot(s.x-c.x,s.w-c.z),s]).filter(([d])=>d<r).sort((a,b)=>a[0]-b[0]).slice(0,11).map(t=>t[1]);
  if(!l.includes(ST[state.sel])&&!lodC)l.push(ST[state.sel]);return l.sort((a,b)=>a.i-b.i)}
-let lodKey='';function lodCheck(){const k=Math.round(target.x/250)+','+Math.round(target.z/250)+','+Math.round(Math.log2(R));if(k===lodKey)return;lodKey=k;lodC=V(target.x,0,target.z);buildNear();}
+let lodKey='';function lodCheck(){const k=Math.round(target.x/250)+','+Math.round(target.z/250)+','+Math.round(Math.log2(R));if(k===lodKey)return;lodKey=k;lodC=V(target.x,0,target.z);buildNear();orthoTrim();}
+function orthoTrim(){const far=Math.max(9000,R*5);for(const m of ENV.omats||[]){const c=m.userData.c;if(c&&m.map&&Math.hypot(c.x-target.x,c.z-target.z)-(m.userData.r||0)>far)m.map.dispose();}}
 /* accesorios de la estructura: cartelas en los nudos, pernos de escalamiento, dispositivo antiescalamiento, placas de peligro y de numeración, dados de fundación */
 const SG4=[[1,1],[-1,1],[-1,-1],[1,-1]],PEDM=new T.MeshLambertMaterial({color:0xffffff}),PLATEG=new T.PlaneGeometry(1,1);
 const PEDT=new T.MeshLambertMaterial({color:0xffffff,transparent:true,opacity:.5,depthWrite:false});
@@ -671,7 +683,7 @@ function legChain(s,k){s.LC=s.LC||[];if(s.LC[k])return s.LC[k];const[sx,sz]=SG4[
 function legAt(ch,y){for(const[a,b]of ch)if(y>=a.y&&y<=b.y)return a.clone().lerp(b,(y-a.y)/((b.y-a.y)||1));return null}
 const TEXC=new Map();
 function plateMat(key,draw){if(TEXC.has(key))return TEXC.get(key);const c=document.createElement('canvas');c.width=256;c.height=320;const x=c.getContext('2d');draw(x);
- const t=new T.CanvasTexture(c);t.anisotropy=4;const m=new T.MeshLambertMaterial({map:t,side:T.DoubleSide});TEXC.set(key,m);return m}
+ const t=new T.CanvasTexture(c);t.anisotropy=4;const m=new T.MeshLambertMaterial({map:t,side:T.DoubleSide});m.userData.tex=key;TEXC.set(key,m);return m}
 const dangerMat=()=>plateMat('peligro',x=>{x.fillStyle='#fff';x.fillRect(0,0,256,320);x.fillStyle='#d01f1f';x.fillRect(0,0,256,78);x.fillStyle='#fff';x.font='bold 46px sans-serif';x.textAlign='center';x.fillText('PELIGRO',128,56);
  x.fillStyle='#111';x.beginPath();x.moveTo(150,92);x.lineTo(92,190);x.lineTo(130,190);x.lineTo(104,262);x.lineTo(170,160);x.lineTo(132,160);x.closePath();x.fill();x.font='bold 30px sans-serif';x.fillText('ALTA TENSIÓN',128,300);x.lineWidth=8;x.strokeStyle='#111';x.strokeRect(4,4,248,312);});
 const numMat=n=>plateMat('n'+n,x=>{x.fillStyle='#fff';x.fillRect(0,0,256,320);x.lineWidth=10;x.strokeStyle='#111';x.strokeRect(5,5,246,310);x.fillStyle='#111';x.textAlign='center';x.font='bold 26px sans-serif';x.fillText('LAT 2×500 kV',128,52);x.fillText('TINEO – ANCUD',128,86);
@@ -704,7 +716,7 @@ const memM=(A,B,r)=>{_Z.subVectors(B,A);const L=_Z.length();_Z.divideScalar(L);_
  return new T.Matrix4().makeBasis(_X.clone().multiplyScalar(r),_Y.clone().multiplyScalar(r),_Z.clone().multiplyScalar(L)).setPosition(A);};
 // anillo magenta en la base de la estructura elegida (no se pinta la torre para no confundir con los colores de avance)
 const SELM=new T.MeshBasicMaterial({color:0xd6127e,transparent:true,opacity:.85,depthWrite:false,side:T.DoubleSide});
-function buildNear(){scene.remove(nearObj);nearObj.traverse(o=>{if(o.isInstancedMesh)o.dispose&&o.dispose()});nearObj=new T.Group();scene.add(nearObj);ghostTheme();
+function buildNear(){scene.remove(nearObj);queueFree(nearObj);nearObj=new T.Group();scene.add(nearObj);ghostTheme();
  const all=nearSet(),list=all.filter(s=>!s.t.zc),zcs=all.filter(s=>s.t.zc),dk=isDark();
  const solid=[],solidC=[],ghost=[],red=[],acc={gu:[],guc:[],bolt:[],ped:[],pedc:[],pedg:[],pedr:[],pedt:[],pedtc:[],plates:[],pile:[],pilec:[]},wires=[];
  for(const s of list){const t=TS(s),c0=t?cutY(s,t.h[0]):Infinity,c1=t?cutY(s,t.h[1]):Infinity;
@@ -736,7 +748,7 @@ function buildNear(){scene.remove(nearObj);nearObj.traverse(o=>{if(o.isInstanced
 
 // conductores (vista lejana): por circuito y fase según el avance de cada vano; el OPGW igual; el cable piloto en rojo óxido
 let condObj=null;
-function buildCond(){if(condObj){scene.remove(condObj);condObj.traverse(o=>{if(o.geometry)o.geometry.dispose();});}condObj=new T.Group();ghostTheme();ZCSTR.length=0;
+function buildCond(){if(condObj){scene.remove(condObj);queueFree(condObj);}condObj=new T.Group();ghostTheme();ZCSTR.length=0;
  const cp=[],cc=[],gp=[],rp=[],c=new T.Color(),dk=isDark();
  const add=(P,Q,k,kind)=>{if(k==='g')return;if(k==='r'){rp.push(P.x,P.y,P.z,Q.x,Q.y,Q.z);return;}
   const base=kind==='g'?(dk?'#a98fc0':PCOL.opgw):(dk?PCOL.condD:PCOL.cond);
@@ -820,7 +832,7 @@ function zcFixed(s){const g=zcGroup(s),bars=[],rungs=[],hoops=[],deck=[],t=TS(s)
   const part=cl!=='g'&&cl!=='r'&&fp[1]<.9995,m=new T.Mesh(geo,cl==='g'?GHM:cl==='r'?REDM:new T.MeshLambertMaterial({color:kcol(PCOL.conc,cl),transparent:part,opacity:part?.5:1,depthWrite:!part}));
   m.position.set(f.x,f.y-1.0,f.z);m.castShadow=cl!=='g'&&cl!=='r'&&!part;g.add(m);});
  return g}
-let zcObj=null;function buildZC(){if(zcObj)scene.remove(zcObj);zcObj=new T.Group();for(const s of ST)if(s.t.zc)zcObj.add(zcFixed(s));scene.add(zcObj);}
+let zcObj=null;function buildZC(){if(zcObj){scene.remove(zcObj);queueFree(zcObj);}zcObj=new T.Group();for(const s of ST)if(s.t.zc)zcObj.add(zcFixed(s));scene.add(zcObj);}
 
 /* ---------- conjuntos, puentes y accesorios (torres cercanas a la seleccionada) ----------
    Fichas ZTT aprobadas: suspensión en V XM2503120014-13-4 y anclaje doble con tensor XM2503120014-13-2a.
@@ -1004,7 +1016,7 @@ function buildHW(all){const g=new T.Group(),L={},lines=[],lcol=[],pil=[],pcol=[]
 
 // corredor del trazado: plataformas de las torres del cruce
 let corrObj=null;
-function buildCorr(){if(corrObj){scene.remove(corrObj);corrObj.traverse(o=>o.geometry&&o.geometry.dispose());}corrObj=new T.Group();
+function buildCorr(){if(corrObj){scene.remove(corrObj);queueFree(corrObj);}corrObj=new T.Group();
  const l2=ST[idx('LC2')],l3=ST[idx('LC3')];
  for(const s of[l2,l3]){const legs=ZCLEGS[s.n],f=legs.map(v=>-v),pg=new T.PlaneGeometry(240,92,60,23);pg.rotateX(-Math.PI/2);const pa=pg.attributes.position;
   for(let i=0;i<pa.count;i++){const x=pa.getX(i),z=pa.getZ(i),u=Math.max(-1,Math.min(1,x/25.8)),v=Math.max(-1,Math.min(1,z/25.8));
@@ -1171,7 +1183,7 @@ function mergeTiles(list,mat,grp){const nv=list.reduce((a,t)=>a+t.P.length/3,0);
  const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(P,3));g.setAttribute('normal',new T.BufferAttribute(Nn,3));g.setIndex(nv>65535?new T.Uint32BufferAttribute(I,1):new T.Uint16BufferAttribute(I,1));
  g.computeBoundingSphere();const me=new T.Mesh(g,mat);me.receiveShadow=true;grp.add(me)}
 
-function buildEnv(){if(!GROUND||!HM)return;if(envObj){scene.remove(envObj);envObj.traverse(o=>{o.geometry&&o.geometry.dispose()});}envObj=new T.Group();
+function buildEnv(){if(!GROUND||!HM)return;if(envObj){scene.remove(envObj);queueFree(envObj);}envObj=new T.Group();
  TWD=ST.filter(s=>s.tipo!=='ML'&&!['1CB','4CA'].includes(s.n)).map(s=>{const g=gz(s.km);return[s.km,g===null?0:s.z-g]}).filter(t=>Math.abs(t[1])<40);
  const SEGS=[];for(let k=0;k<AL.length-1;k++){const a=AL[k],b=AL[k+1],L=Math.hypot(b[1]-a[1],b[2]-a[2]);if(L>0)SEGS.push([a[0],a[1],a[2],(b[1]-a[1])/L,(b[2]-a[2])/L,L])}
  const BK={},bk=(x,w)=>Math.floor(x/1000)+','+Math.floor(w/1000);
@@ -1213,7 +1225,7 @@ function buildEnv(){if(!GROUND||!HM)return;if(envObj){scene.remove(envObj);envOb
   const tex=loader.load(aurl('ortho/'+m.f));tex.anisotropy=maxA;tex.encoding=T.sRGBEncoding;
   const om=new T.MeshLambertMaterial({map:tex,transparent:true,alphaTest:.02,depthWrite:false,side:T.DoubleSide});
   om.onBeforeCompile=sh=>{sh.fragmentShader=sh.fragmentShader.replace('#include <map_fragment>','#include <map_fragment>\n{float l=dot(diffuseColor.rgb,vec3(.3,.59,.11));diffuseColor.rgb=mix(vec3(l),diffuseColor.rgb,1.22)*.97;diffuseColor.a*=smoothstep(0.,.17,vUv.y)*smoothstep(1.,.83,vUv.y);}')};
-  om.customProgramCacheKey=()=>'ortho';ENV.omats.push(om);const omm=new T.Mesh(og,om);omm.receiveShadow=true;envObj.add(omm);}
+  om.customProgramCacheKey=()=>'ortho';ENV.omats.push(om);const omm=new T.Mesh(og,om);og.computeBoundingSphere();om.userData.c=og.boundingSphere.center.clone();om.userData.r=og.boundingSphere.radius;omm.receiveShadow=true;envObj.add(omm);}
  buildTrees();buildBoats();ENV.theme();
  envObj.visible=state.corr;scene.add(envObj);}
 
@@ -1474,7 +1486,7 @@ function seStatic(){if(seObj)return;seObj=new T.Group();seObj.name='S/E Tineo';s
  const wm=tubeMesh(W,SEM.exCond);if(wm)seExW.add(wm);Sb.into(seExW);}
 
 /* ---------- lo nuevo: paños Ancud 1 y Ancud 2, con el avance de la web (o completo en el diseño) ---------- */
-function seBuild(){seStatic();if(seDyn){seObj.remove(seDyn);seDyn.traverse(o=>{if(o.isInstancedMesh)o.dispose();else if(o.geometry&&o.geometry!==SEG.cyl)o.geometry.dispose();});}
+function seBuild(){seStatic();if(seDyn){seObj.remove(seDyn);queueFree(seDyn);}
  seDyn=new T.Group();seDynW=new T.Group();seDyn.add(seDynW);seObj.add(seDyn);
  const B=seBatch(),steel=seSteel(),des=!seWeb();
  const L=(st)=>(A,Bp,w,t)=>{const k=seMk(st,t);if(k!=='g')B.add(LGEO,MAT,sML(A,Bp,w),seCol(steel,k));};
@@ -1613,15 +1625,32 @@ function frame(opt={}){const s=ST[state.sel],side=s.rot+Math.PI/2+.5;viewName=VN
  else fitTo(setOfSec(mode),{...opt,minL:mode==='cruce'?2600:800});
  return true;}
 document.getElementById('views').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const prev=mode;mode=b.dataset.v;if(frame()===false){mode=prev;return;}document.querySelectorAll('#views button').forEach(x=>x.setAttribute('aria-pressed',x===b));});
-const ptrs=new Map();let pinch=0;const cv=renderer.domElement;
-cv.addEventListener('pointerdown',e=>{anim=null;cv.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,[e.clientX,e.clientY]);panMode=e.shiftKey||e.button===2;view.style.cursor='grabbing';});
+const ptrs=new Map();let pinch=0,pinchM=null,multi=false;const cv=renderer.domElement;
+// desplaza la vista en pantalla: el punto bajo el cursor o los dedos sigue al arrastre
+const panBy=(dx,dy)=>{const s=2*R*Math.tan(cam.fov*Math.PI/360)/Math.max(1,view.clientHeight),r=V(0,0,0).setFromMatrixColumn(cam.matrix,0),u=V(0,0,0).setFromMatrixColumn(cam.matrix,1);target.addScaledVector(r,-dx*s).addScaledVector(u,dy*s);};
+cv.addEventListener('pointerdown',e=>{anim=null;cv.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,[e.clientX,e.clientY]);if(ptrs.size===2){const[a,b]=[...ptrs.values()];pinch=Math.hypot(a[0]-b[0],a[1]-b[1]);pinchM=[(a[0]+b[0])/2,(a[1]+b[1])/2];}panMode=e.shiftKey||e.button===2;view.style.cursor='grabbing';});
 cv.addEventListener('pointermove',e=>{if(!ptrs.has(e.pointerId))return;const[px,py]=ptrs.get(e.pointerId),dx=e.clientX-px,dy=e.clientY-py;ptrs.set(e.pointerId,[e.clientX,e.clientY]);
- if(ptrs.size===2){const[a,b]=[...ptrs.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]);if(pinch)R=Math.min(150000,Math.max(8,R*pinch/d));pinch=d;return;}
- if(panMode){const s=R*.0016,r=V(0,0,0).setFromMatrixColumn(cam.matrix,0),u=V(0,0,0).setFromMatrixColumn(cam.matrix,1);target.addScaledVector(r,-dx*s).addScaledVector(u,dy*s);}
+ if(ptrs.size>=2){multi=true;if(ptrs.size>2)return;const[a,b]=[...ptrs.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]),m=[(a[0]+b[0])/2,(a[1]+b[1])/2];if(pinch)R=Math.min(150000,Math.max(8,R*pinch/d));if(pinchM)panBy(m[0]-pinchM[0],m[1]-pinchM[1]);pinch=d;pinchM=m;return;}
+ if(multi)return;
+ if(panMode)panBy(dx,dy);
  else{th-=dx*.006;ph=Math.min(1.55,Math.max(.02,ph-dy*.006));}});
-const up=e=>{ptrs.delete(e.pointerId);if(ptrs.size<2)pinch=0;view.style.cursor='';};
+const up=e=>{ptrs.delete(e.pointerId);if(ptrs.size<2){pinch=0;pinchM=null;}if(!ptrs.size)multi=false;view.style.cursor='';};
 cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);cv.addEventListener('contextmenu',e=>e.preventDefault());
 cv.addEventListener('wheel',e=>{e.preventDefault();anim=null;R=Math.min(150000,Math.max(8,R*Math.exp(e.deltaY*.0012)));},{passive:false});
+/* ---------- toque o clic sobre una torre o su número: se elige (la cámara no se mueve) ---------- */
+let downAt=null;
+cv.addEventListener('pointerdown',e=>{downAt=ptrs.size?null:[e.clientX,e.clientY,performance.now()];},true);
+function pick(cx,cy){const r=cv.getBoundingClientRect(),x=cx-r.left,y=cy-r.top,w=r.width,h=r.height;
+ // el número de la estructura (etiqueta visible bajo el dedo o el cursor)
+ for(let i=labs.length-1;i>=0;i--){const el=labs[i];if(el.style.display==='none')continue;const b=el.getBoundingClientRect();if(cx>=b.left-6&&cx<=b.right+6&&cy>=b.top-6&&cy<=b.bottom+6)return ST[i];}
+ // la torre: el eje vertical más cercano en pantalla, a menos de 24 px
+ let best=null,bd=24;
+ for(const s of ST){if(typeof shown==='function'&&!shown(s))continue;const P=V(s.x,s.z,s.w).project(cam),Q=V(s.x,s.z+s.top,s.w).project(cam);if(P.z>1||Q.z>1||P.z<-1||Q.z<-1)continue;
+  const ax=(P.x+1)/2*w,ay=(1-P.y)/2*h,bx=(Q.x+1)/2*w,by=(1-Q.y)/2*h,vx=bx-ax,vy=by-ay,L2=vx*vx+vy*vy,tt=L2>0?Math.max(0,Math.min(1,((x-ax)*vx+(y-ay)*vy)/L2)):0,dd=Math.hypot(x-ax-vx*tt,y-ay-vy*tt);
+  if(dd<bd){bd=dd;best=s;}}
+ if(!best&&typeof sePick==='function'&&sePick(x,y,w,h))best=SE_ML;   // patio de la S/E Tineo (web)
+ return best;}
+cv.addEventListener('pointerup',e=>{const d=downAt;downAt=null;if(!d||ptrs.size)return;if(Math.hypot(e.clientX-d[0],e.clientY-d[1])>(e.pointerType==='touch'?12:6)||performance.now()-d[2]>600)return;const s=pick(e.clientX,e.clientY);if(s&&s.i!==state.sel)select(s.i,false);});
 
 /* ---------- etiquetas ---------- */
 const labs=ST.map(s=>{const el=document.createElement('div');el.className='lab';el.textContent=webId(s.n);el.style.display='none';view.append(el);return el});
@@ -1637,16 +1666,7 @@ function drawLabels(){const w=view.clientWidth,h=view.clientHeight,show=new Set(
  for(const[s,x,y]of labelList(w,h)){show.add(s.i);labs[s.i].style.transform=`translate(${x+3}px,${y}px) translateY(-50%)`;}
  ST.forEach((s,i)=>{const el=labs[i];el.style.display=show.has(i)?'':'none';el.classList.toggle('sel',i===state.sel);const t=TS(s);el.classList.toggle('per',!!(t&&t.per&&hlOn()));el.style.setProperty('--c',labColor(s));});drawFases();seTick();}
 
-/* ---------- toque o clic sobre una torre: se elige (la cámara no se mueve) ---------- */
-let downAt=null;
-cv.addEventListener('pointerdown',e=>{downAt=ptrs.size?null:[e.clientX,e.clientY,performance.now()];},true);
-function pick(cx,cy){const r=cv.getBoundingClientRect(),x=cx-r.left,y=cy-r.top,w=r.width,h=r.height;let best=null,bd=24;
- for(const s of ST){if(!shown(s))continue;const P=V(s.x,s.z,s.w).project(cam),Q=V(s.x,s.z+s.top,s.w).project(cam);if(P.z>1||Q.z>1||P.z<-1||Q.z<-1)continue;
-  const ax=(P.x+1)/2*w,ay=(1-P.y)/2*h,bx=(Q.x+1)/2*w,by=(1-Q.y)/2*h,vx=bx-ax,vy=by-ay,L2=vx*vx+vy*vy,tt=L2>0?Math.max(0,Math.min(1,((x-ax)*vx+(y-ay)*vy)/L2)):0,dd=Math.hypot(x-ax-vx*tt,y-ay-vy*tt);
-  if(dd<bd){bd=dd;best=s;}}
- if(!best&&typeof sePick==='function'&&sePick(x,y,w,h))best=SE_ML;   // patio de la S/E Tineo
- return best;}
-cv.addEventListener('pointerup',e=>{const d=downAt;downAt=null;if(!d||ptrs.size)return;if(Math.hypot(e.clientX-d[0],e.clientY-d[1])>6||performance.now()-d[2]>600)return;const s=pick(e.clientX,e.clientY);if(s&&s.i!==state.sel)select(s.i,false);});
+/* el toque o clic para elegir una torre (o su número) está en el módulo común uxpatch */
 
 /* ---------- panel ---------- */
 const estSel=document.getElementById('est');
@@ -2045,14 +2065,21 @@ function demoPayload(){const now=new Date(),hasta=isoD(now),desde=addD(hasta,-6)
   ep:{continente:{pre:17.48,fun:22.5,mon:22.15,ten:37.87},cruce:{pre:14.1,fun:43.5,mon:13.36,ten:29.03},isla:{pre:17.48,fun:22.5,mon:22.15,ten:37.87}}};}
 function demoSerie(){const hasta=isoD(new Date()),out=[];for(let i=0;i<=DEMO_SEM;i++){const tf=i/DEMO_SEM,A=demoAt(tf);out.push({d:addD(hasta,-7*(DEMO_SEM-i)),est:A.est,van:A.van,se:demoSE(tf),k:demoK(A)});}return out;}
 window.addEventListener('resize',()=>{});
-setTimeout(()=>{syncOpt();buildFar();buildZC();buildCond();buildCorr();loadEnv();bg();MKM.uniforms.uBg.value.set(isDark()?'#161e24':'#ffffff');buildMarkers();keyBox();pgKpi();select(state.sel,false);
+setTimeout(()=>{MAT0=new T.MeshBasicMaterial().id;syncOpt();buildFar();buildZC();buildCond();buildCorr();loadEnv();bg();MKM.uniforms.uBg.value.set(isDark()?'#161e24':'#ffffff');buildMarkers();keyBox();pgKpi();select(state.sel,false);
  frame({instant:true});setPressed();
  document.getElementById('busy').remove();window.__line={ST,cA,cB,ready:true};
  const nd=document.getElementById('nodata'),qs=new URLSearchParams(location.search);
  if(qs.has('demo')){if(PG.full)setFull(false,true);pgSet(demoPayload());toast('Datos de demostración: no son el avance real.');}
  else noData();
  if(EMB)try{parent.postMessage({type:'av3d:ready',full:PG.full},location.origin);}catch(e){}
- let fr=0;(function loop(now){if(anim)anim(now);place();ENV.tick(now);markerTick();if(!anim&&++fr%20===0)lodCheck();renderer.render(scene,cam);if(AN.rec)recDraw();drawLabels();requestAnimationFrame(loop);})(performance.now());},30);
+ // El dibujo se pausa mientras el visor no está en pantalla (más abajo en la página, otra pestaña de la web, ventana oculta) y vuelve al
+// reaparecer; sigue si se está grabando la animación.
+let VIS_ON=true,LOOP_ON=false,LOOP_FN=null;
+const loopOk=()=>(VIS_ON&&!document.hidden)||(typeof AN!=='undefined'&&!!AN.rec);
+function loopWake(){if(!LOOP_ON&&LOOP_FN&&loopOk()){LOOP_ON=true;requestAnimationFrame(LOOP_FN);}}
+new IntersectionObserver(es=>{VIS_ON=es[es.length-1].isIntersecting;loopWake();}).observe(view);
+document.addEventListener('visibilitychange',loopWake);
+ let fr=0;LOOP_FN=function loop(now){if(!loopOk()){LOOP_ON=false;return;}if(anim)anim(now);place();ENV.tick(now);markerTick();if(!anim&&++fr%20===0)lodCheck();renderer.render(scene,cam);if(AN.rec)recDraw();drawLabels();requestAnimationFrame(loop);};loopWake();},30);
 }
 </script>
 </body>
