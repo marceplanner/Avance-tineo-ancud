@@ -923,7 +923,7 @@ const SECTORES_BASE=[{id:"continente",nombre:"Continente"},{id:"cruce",nombre:"C
 /* admin:true = solo administradores (Reporte semanal y Programas: además el servidor no entrega los programas ni los comentarios a los demás) */
 const TABS=[{id:"resumen",t:"Resumen"},{id:"reporte",t:"Reporte semanal",admin:true},{id:"programas",t:"Programas",admin:true},{id:"linea",t:"Pictograma de la línea"},{id:"modelo3d",t:"Modelo 3D"},{id:"cruce",t:"Cruce Chacao"},{id:"se",t:"S/E Tineo"},{id:"registrar",t:"Registrar avance"},{id:"liberaciones",t:"Liberaciones"},{id:"estructuras",t:"Estructuras"},{id:"herramientas",t:"Herramientas"},{id:"datos",t:"Carga y descarga",admin:true},{id:"config",t:"Configuración",admin:true}];
 /* versión de la página: se muestra en el rótulo para confirmar que GitHub Pages ya entrega el archivo nuevo */
-const APP_VER="03-12-2026a";
+const APP_VER="10-12-2026a";
 const FUNG=["amet","ahor","zv","pila"];
 const ABBR={amet:"AM",ahor:"AH",zv:"ZV",pila:"PI",cr:"CR"};
 const EST_TXT={ter:"Terminada",eje:"En ejecución",sin:"Sin iniciar"};
@@ -1187,7 +1187,7 @@ async function setConfig(id,data){await withRetry(async()=>{const {error}=await 
 async function updateConfig(id,patch){const base=(id==="proyecto"?S.cfg:S.uni)||{};await setConfig(id,Object.assign({},base,patch));}
 /* Historial de cargas (fila "cargas" de config): qué se cargó, con qué archivo, cuándo, quién y con qué resultado.
    Se conservan las últimas 40. Si no se puede anotar, la carga igual queda hecha */
-const CARGA_T={lin:"Matrices de la línea",se:"Matrices de la S/E",lib:"Planilla de control de liberaciones",prog:"Programa de contratista",maestro:"Programa maestro",resp:"Respaldo restaurado"};
+const CARGA_T={lin:"Matrices de la línea",se:"Matrices de la S/E",lib:"Planilla de control de liberaciones",libpic:"Servidumbre desde el pictograma",prog:"Programa de contratista",maestro:"Programa maestro",resp:"Respaldo restaurado"};
 async function logCarga(tipo,archivo,det){if(!S.canAdmin)return;
   try{const L=[{ts:Date.now(),tipo,archivo:String(archivo||"").slice(0,160),det:String(det||"").slice(0,420),por:S.userName}].concat((S.cargas&&S.cargas.L)||[]).slice(0,40);await setConfig("cargas",{L});}catch(e){}}
 const ultCarga=tipo=>((S.cargas&&S.cargas.L)||[]).find(x=>x.tipo===tipo)||null;
@@ -2870,6 +2870,7 @@ function vLiberaciones(){
   const kpi=(act,t,v,sub,p,cls,on)=>`<button data-libkpi="${act}" aria-pressed="${!!on}"${cls?` class="${cls}"`:""}><span class="k">${t}</span><b class="num">${v}</b>${p!=null?mtr(p,"var(--lib-ok)"):""}<span class="s">${sub}</span></button>`;
   let h=`<div class="stack"><section class="panel stack"><div class="spread"><div class="stack" style="gap:2px"><h2>Control de liberaciones</h2><span class="small muted">Una torre o un vano queda apto para construcción con el PMF aprobado (o sin PMF) y la servidumbre liberada.</span></div>
   <div class="row noprint" style="gap:6px"><button class="btn small ghost" data-libcsv="1">Descargar planilla (CSV)</button><button class="btn small ghost" data-libkml="1">Descargar KML</button>${S.canAdmin?`<button class="btn small" data-tab="datos">Cargar planilla de control</button>`:""}</div></div>
+  ${libPicHtml()}
   <div class="lkpis">${kpi("taptas","Torres aptas",`${st.t.apta} de ${st.t.n}`,`${pc(st.t.apta,st.t.n)} · ${st.t.res} restringidas`,de(st.t.apta,st.t.n),"",F.tipo==="torre"&&F.est==="apta")}${kpi("vaptos","Vanos aptos",`${st.v.apta} de ${st.v.n}`,`${fmtKm(st.v.m)} de ${fmtKm(st.v.mT)} de línea`,de(st.v.apta,st.v.n),"",F.tipo==="vano"&&F.est==="apta")}${kpi("pmf","PMF aprobados",`${st.cod.ok} de ${st.cod.n}`,`PMF distintos · ${st.cod.res} restringidos · ${st.cod.pend+st.cod.tram} por confirmar o en trámite`,de(st.cod.ok,st.cod.n),"",F.vista==="pmf")}${kpi("fser","Servidumbre liberada",`${st.ser.ok} de ${st.ser.n}`,`faltan ${st.ser.n-st.ser.ok} · no cuentan los que no aplican`,de(st.ser.ok,st.ser.n),"",F.tipo==="todo"&&F.est==="fser")}${kpi("res","Restringidas",String(nRes),`${st.t.res} torres · ${st.v.res} vanos`,null,nRes?"crit":"",F.tipo==="todo"&&F.est==="res")}</div>
   ${libStrip(all)}
   <p class="small muted" style="margin:0">Estado inicial: planilla de estado PMF al ${fmtD(LIB_SEED_FECHA)}. Cada código PMF se aprueba por separado y vale para todos los elementos que cubre, y cada cambio queda en la bitácora. Toca una cifra para filtrar, o una torre o un vano de la franja para abrir su ficha.</p></section>`;
@@ -2989,6 +2990,7 @@ function vDrawerLib(){
   {const V=LIB_VARS[1],x=libAct(u.key,"ser"),e=libEst(u.key,"ser");
     h+=`<div class="agrp"><h3><span>${V.h}</span>${lchip(e,"ser")}</h3>`;
     h+=x?`<span class="small muted">Desde ${fmtD(x.fecha)}${x.ref?" · ref. "+esc(x.ref):""}${x.pn?" · "+esc(x.pn):""}</span>${x.obs?`<span class="small">${esc(x.obs)}</span>`:""}`:`<span class="small muted">Sin registros: se considera pendiente.</span>`;
+    {const p=libPicLib(u);if(p&&!libOk(e))h+=`<span class="small">En el ${LIB_PIC_REF.toLowerCase()} figura liberada desde el ${fmtD(p.fecha)}${p.pn?" ("+esc(p.pn)+")":""}.</span>`;}
     if(S.canWrite)h+=D.ed==="ser"?libForm(V,u):`<button class="btn small ghost" data-libed="ser" style="align-self:flex-start;margin-top:6px">Actualizar servidumbre</button>`;
     h+=`</div>`;}
   const hl=libHist(u.key);
@@ -3176,6 +3178,36 @@ function libPcHtml(){const z=S.libPc,lista=(t,a)=>a.length?`<div class="warnline
   ${z.atras?`<span class="warnline">${z.atras} ${z.atras===1?"registro queda":"registros quedan"} solo en la bitácora, porque ya hay un estado con fecha posterior.</span>`:""}
   ${lista("No están en la app, no se cargan",z.noApp)}${lista("Estado no reconocido, no se cambia",z.raros)}${lista("La planilla se contradice; se usan las columnas de estado",z.dif)}
   <div class="row" style="gap:6px"><button class="btn primary" id="lib-pc-apply" ${S.saving||!z.ops.length?"disabled":""}>${z.ops.length?"Cargar "+z.ops.length+" estructuras":"Nada que cargar"}</button><button class="btn small ghost" data-libpccancel="1">Cancelar</button></div></div>`;}
+/* --- Servidumbre desde el pictograma de la línea (10-12-2026). La actividad «Liberación de servidumbre» (lib) de cada estructura,
+   cargada con las matrices o en Registrar avance, al 100 % se pasa aquí como servidumbre «Liberado», con la fecha de ese registro y la
+   referencia «Pictograma de la línea», y queda en la bitácora. Solo estructuras: el pictograma no trae vanos (como la planilla de control).
+   No se toca lo que ya está liberado o no aplica, ni un estado de Liberaciones con fecha posterior (se lista para revisarlo) --- */
+const LIB_PIC_REF="Pictograma de la línea";
+function libPicLib(u){if(u.t!=="torre")return null;const d=S.av.get(kE(u.s.id,u.e.id)),x=d&&d.act&&d.act.lib;if(!x||num(x.pct,0)<99.95)return null;
+  const f=String(x.fecha||"").slice(0,10);return {fecha:fechaOk(f)?f:today(),pn:x.imp?"Carga desde matriz Excel":(x.pn||"")};}
+function libPicPlan(){const z={ops:[],post:[],ya:0};
+  for(const u of libUnits()){const p=libPicLib(u);if(!p)continue;const e=libEst(u.key,"ser");if(libOk(e)){z.ya++;continue;}
+    const c=libAct(u.key,"ser");if(c&&(c.fecha||"")>p.fecha)z.post.push({u,fecha:p.fecha,est:e,fc:c.fecha});else z.ops.push({u,fecha:p.fecha,est:e});}
+  return z;}
+function libPicHtml(){if(!S.canAdmin)return "";const z=libPicPlan();if(!z.ops.length&&!z.post.length)return "";
+  const porSec=a=>{const m=new Map();for(const o of a)m.set(o.u.s.nombre,(m.get(o.u.s.nombre)||0)+1);return [...m].map(([s,n])=>s+" "+n).join(" · ");};
+  const n1=z.post.length===1,post=z.post.length?`<span class="small muted">${n1?"Liberada":"Liberadas"} en el pictograma, pero aquí con un estado posterior, ${n1?"no se cambia":"no se cambian"}: ${z.post.map(o=>`<button class="linkbtn" style="font-family:var(--f-body)" data-libopen="${esc(o.u.key)}">${esc(o.u.lab)}</button> (${esc(estTxt("ser",o.est).toLowerCase())} desde el ${fmtD(o.fc)})`).join(", ")}. ${n1?"Revísala":"Revísalas"} en su ficha.</span>`:"";
+  if(!z.ops.length)return `<div class="note small stack noprint" style="gap:4px"><b>Pictograma de la línea</b>${post}</div>`;
+  return `<div class="note small stack noprint" style="gap:6px"><div class="spread" style="gap:10px"><span><b>Pictograma de la línea:</b> ${z.ops.length} ${z.ops.length===1?"estructura tiene":"estructuras tienen"} la «Liberación de servidumbre» al 100 % y aquí aún no ${z.ops.length===1?"figura":"figuran"} con la servidumbre liberada (${esc(porSec(z.ops))}). Al cargarlas quedan «Liberado» con la fecha de su registro en el pictograma y la referencia «${LIB_PIC_REF}», en la bitácora de cada una. Los vanos no cambian.</span>
+   <button class="btn small primary" id="lib-pic-apply" ${S.saving||(S.imp&&S.imp.running)?"disabled":""}>Cargar ${z.ops.length} en Liberaciones</button></div>
+   <details><summary class="small">Ver las ${z.ops.length} estructuras</summary><div class="tbl-wrap" style="max-height:260px"><table class="tec"><thead><tr><th>Estructura</th><th>Sector</th><th>Servidumbre aquí</th><th class="r">Liberada en el pictograma</th></tr></thead><tbody>${z.ops.map(o=>`<tr><td><button class="linkbtn" data-libopen="${esc(o.u.key)}">${esc(o.u.lab)}</button></td><td>${esc(o.u.s.nombre)}</td><td>${lchip(o.est,"ser")}</td><td class="r num">${fmtD(o.fecha)}</td></tr>`).join("")}</tbody></table></div></details>${post}</div>`;}
+async function libPicAplicar(){if(S.saving||!S.canAdmin||(S.imp&&S.imp.running))return;const ops=libPicPlan().ops;if(!ops.length){toast("No hay liberaciones de servidumbre nuevas en el pictograma.");return;}
+  const ts=Date.now();S.saving=true;S.imp={running:true,title:"Cargando la servidumbre del pictograma…",done:0,total:ops.length,msg:"Guardando en la bitácora"};render();
+  const uno=op=>{const rnd=Math.random().toString(36).slice(2,7),e={pct:LIB_EST.lib.p,est:"lib",fecha:op.fecha,ref:LIB_PIC_REF,obs:"",por:S.me,pn:S.userName,ts},
+    act={ser:e},hist={["h"+ts+"_"+rnd+"_ser"]:Object.assign({a:"ser"},e)},base=libBase(op.u);
+    return withRetry(()=>rpcAvance(op.u.key,base,act,hist)).then(()=>mergeLocal(op.u.key,base,act,hist));};
+  let i=0,hechos=0,err=null;const worker=async()=>{while(i<ops.length&&!err){const op=ops[i++];try{await uno(op);hechos++;S.imp.done=hechos;schedule();}catch(e){err=e;}}};
+  await Promise.all([worker(),worker(),worker(),worker()]);
+  S.saving=false;
+  S.imp=err?{running:false,ok:false,msg:`Se cargaron ${hechos} de ${ops.length} estructuras. ${err.code==="denied"?"No tienes permiso de administrador.":(err.message||"Error al guardar.")} Vuelve a cargar: solo se agrega lo que falta.`}
+    :{running:false,ok:true,msg:`Servidumbre del pictograma cargada: ${hechos} ${hechos===1?"estructura queda":"estructuras quedan"} con la servidumbre liberada.`};
+  if(hechos)logCarga("libpic",LIB_PIC_REF,S.imp.msg);
+  render();}
 /* --- Mapa (Leaflet, se carga solo al abrir la pestaña). El contenedor se reutiliza entre redibujos para no perder la vista --- */
 const LM={el:null,map:null,mk:new Map(),sp:new Map(),sig:new Map(),base:null,cur:null,hl:null,xy:null,failed:false,waiting:false};
 /* Marcos de línea de las subestaciones (listado de estructuras): extremos de la traza */
@@ -4998,6 +5030,7 @@ document.addEventListener("click",ev=>{
   if(ds.libopen){openLib(ds.libopen);return;}
   if(b.id==="lib-pc-read"){libPcLeer();return;}
   if(b.id==="lib-pc-apply"){libPcAplicar();return;}
+  if(b.id==="lib-pic-apply"){libPicAplicar();return;}
   if(ds.libpccancel){S.libPc=null;render();return;}
   if(ds.libed){const D=S.drw;if(!D||!D.lib)return;if(D.ed===ds.libed){D.ed=null;D.f=null;}else{const x=libAct(D.key,ds.libed),e=libEst(D.key,ds.libed);D.ed=ds.libed;D.f={est:e==="pend"?"tram":e==="tram"?"lib":e,fecha:today(),ref:(x&&x.ref)||"",obs:"",cod:ds.libed==="pmf"||ds.libed==="pmfcod"?libCod(D.key):""};}render();return;}
   if(ds.pmfed){const c=ds.pmfed,src=ds.pmfsrc||"bar";if(S.pmfEd&&S.pmfEd.code===c&&S.pmfEd.src===src)S.pmfEd=null;else{const x=pmfAct(c),e=pmfEst(c);S.pmfEd={code:c,src,est:e==="pend"?"tram":e==="tram"?"lib":e==="na"?"lib":e,fecha:today(),ref:(x&&x.ref)||"",obs:""};}render();return;}
