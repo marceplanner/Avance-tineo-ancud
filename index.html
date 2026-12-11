@@ -923,7 +923,7 @@ const SECTORES_BASE=[{id:"continente",nombre:"Continente"},{id:"cruce",nombre:"C
 /* admin:true = solo administradores (Reporte semanal y Programas: además el servidor no entrega los programas ni los comentarios a los demás) */
 const TABS=[{id:"resumen",t:"Resumen"},{id:"reporte",t:"Reporte semanal",admin:true},{id:"programas",t:"Programas",admin:true},{id:"linea",t:"Pictograma de la línea"},{id:"modelo3d",t:"Modelo 3D"},{id:"cruce",t:"Cruce Chacao"},{id:"se",t:"S/E Tineo"},{id:"registrar",t:"Registrar avance"},{id:"liberaciones",t:"Liberaciones"},{id:"estructuras",t:"Estructuras"},{id:"herramientas",t:"Herramientas"},{id:"datos",t:"Carga y descarga",admin:true},{id:"config",t:"Configuración",admin:true}];
 /* versión de la página: se muestra en el rótulo para confirmar que GitHub Pages ya entrega el archivo nuevo */
-const APP_VER="03-12-2026a";
+const APP_VER="11-12-2026a";
 const FUNG=["amet","ahor","zv","pila"];
 const ABBR={amet:"AM",ahor:"AH",zv:"ZV",pila:"PI",cr:"CR"};
 const EST_TXT={ter:"Terminada",eje:"En ejecución",sin:"Sin iniciar"};
@@ -4526,9 +4526,9 @@ async function repEnviar(prueba){const n=n8nCfg();if(!n||!n.url||S.rep.env)retur
 /* Todo lo que entra y sale de la app en un solo lugar. Cada carga sigue los mismos pasos: elegir el archivo (arrastrándolo o
    con un toque), revisar lo que va a cambiar y recién entonces cargar. Los archivos elegidos quedan en S.up, así no se pierden
    si la página se redibuja mientras tanto. Cada carga se anota en el historial (logCarga) */
-const UP_EXT={"b-file":[/\.json$/i,"un archivo .json"],"pg-file":[/\.xml$/i,"un archivo .xml exportado de MS Project"],"mm-file":[/\.xml$/i,"un archivo .xml exportado de MS Project"]};
+const UP_EXT={"i-gen":[/\.(xlsx|xlsm|csv|txt)$/i,"el Excel «Control de avance general interno» (.xlsx) o la matriz general en CSV"],"b-file":[/\.json$/i,"un archivo .json"],"pg-file":[/\.xml$/i,"un archivo .xml exportado de MS Project"],"mm-file":[/\.xml$/i,"un archivo .xml exportado de MS Project"]};
 const UP_CSV=[/\.(csv|txt)$/i,"un archivo .csv (CSV delimitado por punto y coma)"];
-const CSV_ACC=".csv,text/csv,text/plain",XML_ACC=".xml,text/xml,application/xml";
+const CSV_ACC=".csv,text/csv,text/plain",XLSX_ACC=".xlsx,.xlsm,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",XML_ACC=".xml,text/xml,application/xml";
 const fmtKB=n=>n>=1048576?(n/1048576).toFixed(1).replace(".",",")+" MB":Math.max(1,Math.round(n/1024))+" KB";
 function dropHtml(id,label,accept,hint){const f=S.up[id];
   return `<div class="drop${f?" has":""}"><span class="drop-l">${esc(label)}</span>${f?`<span class="drop-f"><b>${esc(f.name)}</b> · ${fmtKB(f.size)}</span>`:`<span class="drop-h">${esc(hint||"Arrastra el archivo aquí o toca para elegirlo")}</span>`}<input id="${id}" type="file" accept="${accept}" data-up="${id}" aria-label="${esc(label)}">${f?`<button class="drop-x" data-upx="${id}" aria-label="${esc("Quitar "+f.name)}" data-tip="Quitar el archivo">×</button>`:""}</div>`;}
@@ -4562,8 +4562,8 @@ function vDatos(){
   /* --- cargar --- */
   const cLin=card("Avance de la línea","CSV · punto y coma","Matriz general y matriz del cruce. Actualiza la lista de estructuras y el avance de obras preliminares, fundaciones y montaje. No toca lo registrado en terreno con fecha igual o posterior al corte.",
     imp?`<div class="dlast ok">Última carga: corte del <b>${fmtD(imp.fecha)}</b> · ${imp.estructuras} estructuras, ${imp.patas} patas del cruce · ${imp.cambios} con cambios</div>`:`<div class="dlast">Aún no se ha cargado.</div>`,
-    `<div class="dzone">${dropHtml("i-gen","Matriz general (CSV)",CSV_ACC)}${dropHtml("i-cru","Matriz del cruce (CSV, opcional)",CSV_ACC)}${fechaF("i-fecha","Fecha de corte",D.fLin)}</div>
-    ${P&&P.tipo==="lin"?prevHtml(P,"i-run"):`<div class="row"><button class="btn" id="i-prev" ${busy||!S.up["i-gen"]?"disabled":""}>Revisar cambios</button><span class="small muted">En Excel: Guardar como → CSV (delimitado por punto y coma).</span></div>`}`);
+    `<div class="dzone">${dropHtml("i-gen","Control de avance (Excel .xlsx) o matriz general (CSV)",XLSX_ACC+","+CSV_ACC)}${dropHtml("i-cru","Matriz del cruce (CSV, opcional)",CSV_ACC)}${fechaF("i-fecha","Fecha de corte",D.fLin)}</div>
+    ${P&&P.tipo==="lin"?prevHtml(P,"i-run"):`<div class="row"><button class="btn" id="i-prev" ${busy||!S.up["i-gen"]?"disabled":""}>Revisar cambios</button><span class="small muted">Sube el Excel tal como está: se leen sus hojas «Matriz General» y «Matriz Cruce Fundaciones». También sirve el CSV de siempre.</span></div>`}`);
   const cSE=card("Avance de la subestación","CSV · punto y coma",`Matrices de obras civiles y de estructuras de la S/E Tineo (${SE_CONTRATISTA}). Actualiza el avance de fundaciones, estructuras, canaletas y drenajes.`,
     seI?`<div class="dlast ok">Última carga: corte del <b>${fmtD(seI.fecha)}</b> · ${seI.filas} elementos leídos · ${seI.cambios} con cambios</div>`:`<div class="dlast">Aún no se ha cargado.</div>`,
     `<div class="dzone">${dropHtml("se-f","Matriz de fundaciones (con canaletas y drenajes)",CSV_ACC)}${dropHtml("se-e","Matriz de estructuras",CSV_ACC)}${fechaF("se-fecha","Fecha de corte",D.fSE)}</div>
@@ -4749,6 +4749,19 @@ function parseCruce(txt){
     chk.n++;if(Math.abs(gPct((k,x)=>a[x]||0,"","cr")-pv(r[18]))>0.6)chk.bad.push(est+"-"+pata);}
   return {patas:pts,vals,chk};
 }
+/* El Excel se lee en el navegador (SheetJS) y cada hoja se convierte al mismo CSV con punto y coma que da «Guardar como CSV» en Excel
+   (valores tal como se ven, p. ej. «95,0 %»), así la carga sigue exactamente el mismo camino que con los CSV */
+let XLSXP=null;
+function loadXLSX(){if(window.XLSX)return Promise.resolve();if(XLSXP)return XLSXP;
+  XLSXP=new Promise((ok,ko)=>{const s=document.createElement("script");s.src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js";s.onload=ok;s.onerror=()=>{XLSXP=null;ko(new Error("No se pudo cargar el lector de Excel. Revisa la conexión e inténtalo de nuevo."));};document.head.appendChild(s);});
+  return XLSXP;}
+const esXlsx=f=>!!f&&/\.xls[xm]$/i.test(f.name||"");
+async function xlsxMatrices(f){await loadXLSX();
+  let wb;try{wb=window.XLSX.read(new Uint8Array(await f.arrayBuffer()),{type:"array",cellDates:false});}catch(e){throw new Error("No se pudo abrir «"+f.name+"» como Excel.");}
+  const hoja=re=>{const n=wb.SheetNames.find(x=>re.test(nrm(x)));return n?window.XLSX.utils.sheet_to_csv(wb.Sheets[n],{FS:";",blankrows:false}):null;};
+  const gen=hoja(/^matriz general$/),cru=hoja(/^matriz cruce/);
+  if(!gen)throw new Error("El Excel no tiene la hoja «Matriz General».");
+  return {gen,cru};}
 async function decodeBuf(buf){try{return new TextDecoder("utf-8",{fatal:true}).decode(buf);}catch(e){return new TextDecoder("windows-1252").decode(buf);}}
 function managedFor(meta){if(meta.kind==="pata")return actsG("cr").map(a=>a.id);const gs=meta.sector==="cruce"?["pre","mon"]:["pre","amet","ahor","zv","pila","mon"];return acts().filter(a=>gs.includes(a.g)).map(a=>a.id);}
 /* ¿El valor vigente de esta actividad viene de una importación de Excel? (las cargas antiguas no marcaban "imp" en act, pero su historial sí) */
@@ -4801,7 +4814,8 @@ async function impRevisar(){
   if(!fg){toast("Elige al menos la matriz general.",true);return;}
   if(!fechaOk(fecha)){toast("La fecha de corte no puede ser futura.",true);return;}
   try{
-    const gen=await decodeBuf(await fg.arrayBuffer()),cru=fc?await decodeBuf(await fc.arrayBuffer()):null;
+    let gen,cru;if(esXlsx(fg)){const X=await xlsxMatrices(fg);gen=X.gen;cru=fc?await decodeBuf(await fc.arrayBuffer()):X.cru;}
+    else{gen=await decodeBuf(await fg.arrayBuffer());cru=fc?await decodeBuf(await fc.arrayBuffer()):null;}
     const Z=impPlan(gen,cru,fecha),R=planResumen(Z.ops,op=>{const m=op.x.meta;return secName(m.sector)+" · "+m.unidad+(m.pata?" · pata "+m.pata:"");});
     const hoy=new Set(allEst().map(e=>String(e.id))),nue=new Set(Z.uni.estructuras.map(e=>String(e.id)));
     const nuevas=[...nue].filter(id=>!hoy.has(id)),quitadas=[...hoy].filter(id=>!nue.has(id)),bad=Z.G.chk.bad.concat(Z.C.chk.bad),avisos=[];
