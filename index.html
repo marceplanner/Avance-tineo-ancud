@@ -923,7 +923,7 @@ const SECTORES_BASE=[{id:"continente",nombre:"Continente"},{id:"cruce",nombre:"C
 /* admin:true = solo administradores (Reporte semanal y Programas: además el servidor no entrega los programas ni los comentarios a los demás) */
 const TABS=[{id:"resumen",t:"Resumen"},{id:"reporte",t:"Reporte semanal",admin:true},{id:"programas",t:"Programas",admin:true},{id:"linea",t:"Pictograma de la línea"},{id:"modelo3d",t:"Modelo 3D"},{id:"cruce",t:"Cruce Chacao"},{id:"se",t:"S/E Tineo"},{id:"registrar",t:"Registrar avance"},{id:"liberaciones",t:"Liberaciones"},{id:"estructuras",t:"Estructuras"},{id:"fundaciones",t:"Cambios de fundación"},{id:"herramientas",t:"Herramientas"},{id:"datos",t:"Carga y descarga",admin:true},{id:"config",t:"Configuración",admin:true}];
 /* versión de la página: se muestra en el rótulo para confirmar que GitHub Pages ya entrega el archivo nuevo */
-const APP_VER="14-12-2026b";
+const APP_VER="14-12-2026c";
 const FUNG=["amet","ahor","zv","pila"];
 const ABBR={amet:"AM",ahor:"AH",zv:"ZV",pila:"PI",cr:"CR"};
 const EST_TXT={ter:"Terminada",eje:"En ejecución",sin:"Sin iniciar"};
@@ -966,6 +966,14 @@ const gpLado=l=>GP_UNITS.find(u=>u.lado===l);
 const gpMix=(tor,gp,u)=>tor*(1-u.w)+gp*u.w;
 /* Avance de partida del adjunto: la Gine Pole del sector sur; la del norte está en 0 % y no necesita registro. Lo carga un administrador una vez, desde la pestaña Cruce */
 const GP_CARGA={u:"GP-S",fecha:"2026-11-01",obs:"Avance físico al 01-11-2026",ch:{gp_exc:100,gp_enf:76}};
+/* Montaje de la Gine Pole (14-12-2026), una por sector, en el mismo documento de avance que su fundación (kind "gp").
+   El programa de CML no lo desglosa: solo trae «Traslado de gine pole desde sur a norte», sin peso (Texto30). Por eso es solo
+   control: no entra al montaje del sector ni al avance del cruce. Actividades = las del bloque «MONTAJE GIN POLE» del Excel
+   «Control de avance general interno» y del pictograma del Cruce, según como informa CSTC en la 3C (traslado y pre-armado,
+   montaje y armado hasta la tornamesa y contrapesos, grupo electrógeno con canalización, conductores y TDF, barrera acústica
+   del grupo electrógeno, prueba y liberación). Los pesos son un supuesto (los mismos de la hoja Config del Excel), editables en Configuración */
+const GPM_ACTS=[{id:"gm_tra",nombre:"Traslado y pre-armado EEMM",peso:10},{id:"gm_mon",nombre:"Montaje y armado estructura",peso:40},{id:"gm_ele",nombre:"Grupo electrógeno y TDF",peso:25},{id:"gm_aco",nombre:"Barrera acústica grupo electrógeno",peso:10},{id:"gm_pru",nombre:"Prueba y liberación para izaje",peso:15}];
+const GPM_IDS=new Set(GPM_ACTS.map(a=>a.id));
 function normCfg(c){if(!c||!Array.isArray(c.actividades))return c;
   let A=c.actividades.map(a=>a&&a.circ?Object.assign({},a,{nombre:`Conductor circuito ${a.circ} · fase ${faseTxt(a.fase).toLowerCase()}`}):a),G=c.grupos||[],E=c.etapas||[];
   /* separadores del conductor (antes «espaciadores») */
@@ -980,8 +988,10 @@ function normCfg(c){if(!c||!Array.isArray(c.actividades))return c;
       const C=100-OPG_SHARE,tt=Math.round(C*t/((t+v)||1)*10)/10;return Object.assign({},e,{torre:tt,vano:Math.round((C-tt)*10)/10,opgw:Math.round(OPG_SHARE*10)/10});});}
   if(!A.some(a=>a&&a.g==="rem"))A=A.concat(REM_ACTS.map(x=>Object.assign({g:"rem"},x)));
   if(!A.some(a=>a&&a.g==="gp"))A=A.concat(GP_ACTS.map(x=>Object.assign({g:"gp"},x)));
-  G=G.filter(g=>g&&g.id!=="opg"&&g.id!=="opt"&&g.id!=="rem"&&g.id!=="gp");
+  if(!A.some(a=>a&&a.g==="gpm"))A=A.concat(GPM_ACTS.map(x=>Object.assign({g:"gpm"},x)));
+  G=G.filter(g=>g&&g.id!=="opg"&&g.id!=="opt"&&g.id!=="rem"&&g.id!=="gp"&&g.id!=="gpm");
   {const i=G.findIndex(g=>g.id==="cr");G.splice(i<0?G.length:i+1,0,{id:"gp",nombre:"Fundación Gine Pole"});}
+  {const i=G.findIndex(g=>g.id==="mon");G.splice(i<0?G.length:i+1,0,{id:"gpm",nombre:"Montaje Gine Pole (solo control)"});}
   {const i=G.findIndex(g=>g.id==="tto");G.splice(i<0?G.length:i+1,0,{id:"opt",nombre:"Tendido OPGW en la torre"});}
   {const i=G.findIndex(g=>g.id==="tva");G.splice(i<0?G.length:i+1,0,{id:"opg",nombre:"Tendido OPGW en el vano"},{id:"rem",nombre:"Remates en marco de línea"});}
   return Object.assign({},c,{actividades:A,grupos:G,etapas:E});}
@@ -1322,9 +1332,10 @@ let RES_FE=null;
 const fOk=e=>!RES_FE||RES_FE(e);
 const vOk=(sec,v)=>!RES_FE||RES_FE(vanoEst(sec,v));
 
-function unitLabel(d){if(!d)return "";if(d.kind==="se")return (SE_CAT_NAME[d.cat]||"S/E")+" "+d.unidad;if(d.kind==="gp")return "Fundación "+((gpU(d.unidad)||{}).nombre||d.unidad);if(d.kind==="vano")return "Vano "+d.unidad;return d.unidad+(d.pata?" · pata "+d.pata:"");}
+/* la Gine Pole lleva fundación y montaje en el mismo documento: el registro (h) dice cuál */
+function unitLabel(d,h){if(!d)return "";if(d.kind==="se")return (SE_CAT_NAME[d.cat]||"S/E")+" "+d.unidad;if(d.kind==="gp"){const n=(gpU(d.unidad)||{}).nombre||d.unidad;return h?(GPM_IDS.has(h.a)?"Montaje ":"Fundación ")+n:n;}if(d.kind==="vano")return "Vano "+d.unidad;return d.unidad+(d.pata?" · pata "+d.pata:"");}
 /* Los registros de liberaciones (kind "lib") no son avance físico: quedan fuera del historial general salvo que se pidan */
-function allHist(filter,conLib){const out=[];for(const [k,d] of S.av){if(!d||(!conLib&&d.kind==="lib")||(filter&&!filter(k,d)))continue;for(const [hid,h] of Object.entries(d.hist||{})){if(h&&h.a)out.push(Object.assign({hid,k,sec:d.sector,uni:d.unidad,lab:unitLabel(d)},h));}}return out.sort((a,b)=>(b.ts||0)-(a.ts||0));}
+function allHist(filter,conLib){const out=[];for(const [k,d] of S.av){if(!d||(!conLib&&d.kind==="lib")||(filter&&!filter(k,d)))continue;for(const [hid,h] of Object.entries(d.hist||{})){if(h&&h.a)out.push(Object.assign({hid,k,sec:d.sector,uni:d.unidad,lab:unitLabel(d,h)},h));}}return out.sort((a,b)=>(b.ts||0)-(a.ts||0));}
 function lastUpdate(){let m=null;for(const d of S.av.values())if(d&&d.kind!=="lib")for(const h of Object.values((d&&d.hist)||{}))if(h&&h.fecha&&(!m||h.fecha>m))m=h.fecha;return m;}
 const autor=h=>h.imp?"Carga desde matriz Excel":(h.pn||"Inspector");
 
@@ -1924,10 +1935,13 @@ function crossingSvg(){
     g+=`<text class="tx b" x="${t.x}" y="${gy+56}" text-anchor="middle" style="font-size:12px">${esc(id)}</text><text class="tx" x="${t.x}" y="${gy+70}" text-anchor="middle" style="font-size:9.5px">Fund. ${fmtP(st.fun)}</text><text class="tx" x="${t.x}" y="${gy+82}" text-anchor="middle" style="font-size:9.5px">Mont. ${fmtP(st.mon)}</text>`;
     const tip=`Torre ${e.torre||id} (${id}) · ${e.tipo||""}\nFundación ${fmtP(st.fun,1)} (promedio de 4 patas)\nMontaje ${fmtP(st.mon,1)} · ${EST_TXT[estado(st)]}`;
     g+=`<rect class="hit" x="${f1(t.x-G.reach-6)}" y="${f1(gy-t.h-8)}" width="${f1(2*G.reach+12)}" height="${f1(t.h+40)}" data-open="cruce|${esc(id)}" data-tip="${esc(tip)}" role="button" tabindex="0" aria-label="${esc("Torre "+id)}"/>`;}
-  /* fundación de la Gine Pole de cada sector, en ubicación esquemática entre el anclaje y la suspensión */
-  for(const u of GP_UNITS){const x=u.lado==="norte"?278:973,I=gpInfo(u);
-    g+=footModel(x,gy,14,18,"cr",I.tot)+`<text class="tx b" x="${x}" y="${gy+56}" text-anchor="middle" style="font-size:12px">GP</text><text class="tx" x="${x}" y="${gy+70}" text-anchor="middle" style="font-size:9.5px">Gine Pole</text><text class="tx" x="${x}" y="${gy+82}" text-anchor="middle" style="font-size:9.5px">Fund. ${fmtP(I.tot)}</text>`;
-    g+=`<rect class="hit" x="${x-26}" y="${gy-10}" width="52" height="96" data-open="cruce|${u.id}" data-tip="${esc(gpTip(u,I))}" role="button" tabindex="0" aria-label="${esc("Fundación "+u.nombre+" "+fmtP(I.tot))}"/>`;}
+  /* Gine Pole de cada sector, en ubicación esquemática entre el anclaje y la suspensión: su fundación y, encima, el mástil,
+     que se pinta según el avance de su montaje (solo control). Alto esquemático, bajo los conductores */
+  for(const u of GP_UNITS){const x=u.lado==="norte"?278:973,I=gpInfo(u),M=gpmInfo(u),H=140;
+    g+=footModel(x,gy,14,18,"cr",I.tot)+gpMastSvg(x,gy,H,M.tot)+`<text class="tx b" x="${x}" y="${gy+56}" text-anchor="middle" style="font-size:12px">GP</text><text class="tx" x="${x}" y="${gy+70}" text-anchor="middle" style="font-size:9.5px">Fund. ${fmtP(I.tot)}</text><text class="tx" x="${x}" y="${gy+82}" text-anchor="middle" style="font-size:9.5px">Mont. ${fmtP(M.tot)}</text>`;
+    /* zona sensible angosta en el mástil (no le quita espacio a la 3C) y la de siempre en la fundación y sus textos */
+    const tip=esc(gpTip(u,I,M));
+    g+=`<rect class="hit" x="${x-12}" y="${gy-H-8}" width="24" height="${H-2}" data-open="cruce|${u.id}" data-tip="${tip}"/><rect class="hit" x="${x-26}" y="${gy-10}" width="52" height="96" data-open="cruce|${u.id}" data-tip="${tip}" role="button" tabindex="0" aria-label="${esc(u.nombre+": fundación "+fmtP(I.tot)+", montaje "+fmtP(M.tot))}"/>`;}
   const line=s=>`${s.a}–${s.b}: C1 ${fmtP(s.p1)} · C2 ${fmtP(s.p2)} · OPGW ${fmtP(s.pO)}`;
   const N=spanTxt.filter(s=>s.b==="2C"),M=spanTxt.find(s=>s.a==="2C"&&s.b==="3C"),Su=spanTxt.filter(s=>s.a==="3C");
   if(N.length)g+=`<text class="cap" x="200" y="26" text-anchor="middle">Vanos de anclaje · norte</text>`+N.map((s,i)=>`<text class="tx" x="200" y="${42+i*14}" text-anchor="middle">${esc(line(s))}</text>`).join("");
@@ -1949,6 +1963,11 @@ function pataPlanSvg(e){
     g+=`<text class="tx b" x="${x+sx*(w/2+4)}" y="${y+sy*(w/2+4)+(sy<0?0:8)}" text-anchor="${sx<0?"end":"start"}" style="font-size:11px">${L}</text><text class="big v" x="${x}" y="${y+sy*(w/2+13)+(sy<0?0:6)}" text-anchor="middle" style="font-size:11px">${fmtP(I.tot)}</text></g>`;}
   return `<svg class="mdl" viewBox="-4 -12 158 174" style="max-width:220px;margin:0 auto" role="img" aria-label="${esc("Fundación "+(e.torre||e.id)+" en planta")}">${g}</svg>`;
 }
+/* Gine Pole en elevación: mástil de celosía con la tornamesa abajo y el cabezal arriba; el acero sube según el avance del montaje */
+function gpMastSvg(x,gy,H,p){const w=4,top=gy-H,yT=gy-H*0.14;let db="";
+  const dm=`M${f1(x-w)} ${f1(gy)}V${f1(top)}M${f1(x+w)} ${f1(gy)}V${f1(top)}M${f1(x-8)} ${f1(yT)}H${f1(x+8)}M${f1(x-7)} ${f1(top)}H${f1(x+7)}`;
+  for(let y=gy,s=-1;y>top+0.5;y-=10,s=-s)db+=`M${f1(x+s*w)} ${f1(y)}L${f1(x-s*w)} ${f1(Math.max(top,y-10))}`;
+  return steelDraw(dm+"|"+db,x,gy,top,9,p,1);}
 /* Fundación de la Gine Pole en planta: un solo bloque, con el mismo llenado que las patas */
 function gpPlanSvg(u){const I=gpInfo(u),x0=45,w=60,sq=`<rect x="${x0}" y="${x0}" width="${w}" height="${w}"/>`;
   return `<svg class="mdl" viewBox="-4 -12 158 174" style="max-width:220px;margin:0 auto" role="img" aria-label="${esc("Fundación "+u.nombre+" en planta")}"><g class="lnk" data-open="cruce|${u.id}" role="button" tabindex="0" aria-label="${esc("Fundación "+u.nombre+" "+fmtP(I.tot))}" data-tip="${esc(gpTip(u,I))}"><rect class="pad" x="${x0}" y="${x0}" width="${w}" height="${w}"/>`+clipUp(`<g class="conc">${sq}</g>`,x0,x0,w,w,clamp(I.tot,0,100))+`<rect x="${x0}" y="${x0}" width="${w}" height="${w}" style="fill:none;stroke:var(--ink-2);stroke-width:1"/><rect x="69" y="69" width="12" height="12" style="fill:none;stroke:var(--ink-2);stroke-width:.7"/><text class="big v" x="75" y="${x0+w+16}" text-anchor="middle" style="font-size:11px">${fmtP(I.tot)}</text></g></svg>`;}
@@ -2112,7 +2131,9 @@ function drillHtml(et,list){
   for(const s of list){const r=S.P.sec[s.id];const es=estr(s.id).filter(fOk);if(!es.length)continue;const pre=()=>list.length>1?s.nombre+" · ":"";
     const avgAct=(keys,aid)=>keys.length?keys.reduce((x,k)=>x+cur(k,aid),0)/keys.length:0;
     const kes=es.map(e=>kE(s.id,e.id));
-    if(et==="pre"||et==="mon"){for(const a of actsG(et)){if(et==="pre"&&s.id==="cruce"&&a.id==="pat")continue;rows.push({t:pre()+a.nombre,v:avgAct(kes,a.id),c:s.id});}}
+    if(et==="pre"||et==="mon"){for(const a of actsG(et)){if(et==="pre"&&s.id==="cruce"&&a.id==="pat")continue;rows.push({t:pre()+a.nombre,v:avgAct(kes,a.id),c:s.id});}
+      /* montaje de la Gine Pole: se muestra, pero no entra al % de la etapa */
+      if(et==="mon"&&s.id==="cruce")for(const a of actsG("gpm"))rows.push({t:pre()+"Gine Pole · "+a.nombre+" (solo control)",v:avgAct(GP_UNITS.map(u=>kGP(u.id)),a.id),c:s.id});}
     else if(et==="fun"){if(s.id==="cruce"){const kp=[];for(const e of es)for(const p of patas(e.id))kp.push(kP(s.id,e.id,p.pata));for(const a of actsG("cr"))rows.push({t:pre()+a.nombre+" (patas)",v:avgAct(kp,a.id),c:s.id});
         for(const a of actsG("gp"))rows.push({t:pre()+"Gine Pole · "+a.nombre,v:avgAct(GP_UNITS.map(u=>kGP(u.id)),a.id),c:s.id});}
       else for(const g of FUNG){const eg=es.filter(e=>(r.byE[e.id].fg||e.fund)===g);if(!eg.length)continue;rows.push({t:pre()+grupoById(g).nombre+" ("+eg.length+")",v:eg.reduce((x,e)=>x+r.byE[e.id].fun,0)/eg.length,c:s.id});}}
@@ -2256,7 +2277,9 @@ function vLinea(){
 function seqInfo(k,g){const as=actsG(g);const tot=gPct(cur,k,g);let step=0;for(const a of as){if(cur(k,a.id)>=99.95)step++;else break;}return {tot,step,next:as[step],k,n:as.length};}
 const pataInfo=(e,p)=>seqInfo(kP("cruce",e.id,p.pata),"cr");
 const gpInfo=u=>seqInfo(kGP(u.id),"gp");
-const gpTip=(u,I)=>`Fundación ${u.nombre}\nAvance ${fmtP(I.tot,1)} · ${I.step} de ${I.n} actividades\n${I.next?"Sigue: "+I.next.nombre:"Terminada"}`;
+const gpmInfo=u=>seqInfo(kGP(u.id),"gpm");
+/* con M (montaje), el aviso de la elevación suma el montaje de la Gine Pole */
+const gpTip=(u,I,M)=>`Fundación ${u.nombre}\nAvance ${fmtP(I.tot,1)} · ${I.step} de ${I.n} actividades\n${I.next?"Sigue: "+I.next.nombre:"Terminada"}`+(M?`\nMontaje ${fmtP(M.tot,1)} · ${M.step} de ${M.n} actividades (solo control)\n${M.next?"Sigue: "+M.next.nombre:"Terminado"}`:"");
 /* Lados del cruce: norte = anclajes 1CA y 1CB + suspensión 2C; sur = suspensión 3C + anclajes 4CB y 4CA.
    Fundación de las torres del lado = suma de lo hormigonado en todas sus patas sobre el total de patas (cada pata pesa igual);
    una estructura sin patas cargadas cuenta como 4 patas con su % de fundación.
@@ -2266,8 +2289,9 @@ function crLado(L,P,get){get=get||cur;P=P||S.P;const r=P.sec.cruce;let sp=0,np=0
   for(const id of L.ids){const e=estById("cruce",id);if(!e||!r||!r.byE[id])continue;const st=r.byE[id],ps=patas(id);ne++;mon+=st.mon;det.push({id,fun:st.fun});
     if(ps.length)for(const p of ps){const v=gPct(get,kP("cruce",id,p.pata),"cr");sp+=v;np++;if(v>=99.95)ok++;}
     else{sp+=4*st.fun;np+=4;if(st.fun>=99.95)ok+=4;}}
-  const u=gpLado(L.id),gp=gPct(get,kGP(u.id),"gp");
-  return {fun:gpMix(np?sp/np:0,gp,u),u,gp,np,ok,mon:ne?mon/ne:0,det};}
+  const u=gpLado(L.id),gp=gPct(get,kGP(u.id),"gp"),gpm=gPct(get,kGP(u.id),"gpm");
+  /* gpm = montaje de la Gine Pole: solo control, no entra a "mon" (montaje de las torres del lado) */
+  return {fun:gpMix(np?sp/np:0,gp,u),u,gp,gpm,np,ok,mon:ne?mon/ne:0,det};}
 /* carga única del avance de partida de la Gine Pole (se ofrece a los administradores mientras no exista) */
 const gpCargaPend=()=>!(((S.av.get(kGP(GP_CARGA.u))||{}).act||{}).gp_exc);
 async function gpCargar(){if(S.saving||!S.canAdmin||!gpCargaPend())return;
@@ -2286,16 +2310,23 @@ function vCruce(){
   const planGP=u=>{const I=gpInfo(u);
     return `<div class="pl"><h4><span>Fundación Gine Pole <span class="muted small mono">${esc(u.id)}</span></span><b>${fmtP(I.tot,1)}</b></h4><span class="small muted">${I.step>=I.n?"Terminada":`${I.step}/${I.n} · sigue ${esc(I.next.nombre.toLowerCase())}`} · <button class="linkbtn" style="font-family:var(--f-body)" data-open="cruce|${esc(u.id)}">abrir</button></span>${gpPlanSvg(u)}<ul>${actsG("gp").map(a=>`<li>${esc(a.nombre)} · <b class="num">${fmtP(cur(I.k,a.id))}</b></li>`).join("")}</ul></div>`;};
   let h=`<div class="stack"><section class="panel stack" style="gap:10px"><div class="spread"><h2>Cruce aéreo del canal de Chacao · elevación</h2><div class="row small">${mmCruceHdr(r)}</div></div>
-  <div class="tmfig">${lados.map(z=>`<div><span>${esc(z.L.t)} · fundaciones</span><b class="num">${fmtP(z.fun,1)}</b>${mtr(z.fun)}<span>${z.ok} de ${z.np} patas terminadas · ${esc(z.det.map(d=>`${d.id} ${fmtP(d.fun)}`).join(" · "))} · Gine Pole ${fmtP(z.gp)} · montaje ${fmtP(z.mon,1)}</span></div>`).join("")}</div>
+  <div class="tmfig">${lados.map(z=>`<div><span>${esc(z.L.t)} · fundaciones</span><b class="num">${fmtP(z.fun,1)}</b>${mtr(z.fun)}<span>${z.ok} de ${z.np} patas terminadas · ${esc(z.det.map(d=>`${d.id} ${fmtP(d.fun)}`).join(" · "))} · Gine Pole ${fmtP(z.gp)} · montaje de torres ${fmtP(z.mon,1)} · montaje Gine Pole ${fmtP(z.gpm)}</span></div>`).join("")}</div>
   <div class="mdl-wrap">${crossingSvg()}</div>
   ${mLegend([["circ","Circuito 2 a la izquierda y circuito 1 a la derecha"],["half","Medio vano: el lado de cada torre es su circuito"],["ghost","Torre por montar"],["steel","Estructura montada"],["fg","Fundación por construir"],["fz","Fundación hormigonada"],["wire","Conductor tendido"],["part","En tendido"],["none","Por tender"]])}
-  <p class="small muted">Cada torre lleva el circuito 2 a la izquierda y el circuito 1 a la derecha, con sus fases superior, media e inferior, y el cable de guardia OPGW en la cúspide. En cada fase, la mitad del vano que sale del lado derecho de una torre muestra el tendido del circuito 1 y la que llega al lado izquierdo de la torre siguiente, el del circuito 2. Los anclajes 1CA y 4CA van atenuados porque quedan detrás de 1CB y 4CB. GP es la fundación de la Gine Pole de cada sector, en ubicación esquemática. Toca una torre o una GP para abrir su ficha.</p></section>`;
+  <p class="small muted">Cada torre lleva el circuito 2 a la izquierda y el circuito 1 a la derecha, con sus fases superior, media e inferior, y el cable de guardia OPGW en la cúspide. En cada fase, la mitad del vano que sale del lado derecho de una torre muestra el tendido del circuito 1 y la que llega al lado izquierdo de la torre siguiente, el del circuito 2. Los anclajes 1CA y 4CA van atenuados porque quedan detrás de 1CB y 4CB. GP es la Gine Pole de cada sector, en ubicación y altura esquemáticas: su fundación y, encima, el mástil, que se pinta según el avance de su montaje. Toca una torre o una GP para abrir su ficha.</p></section>`;
   h+=`<section class="panel stack"><div class="spread"><h2>Fundaciones en planta</h2><span class="small muted">Patas D–A arriba, C–B abajo. El hormigón sube según el avance acumulado de cada pata. Toca una pata para registrar.</span></div>
   ${S.canAdmin&&gpCargaPend()?`<div class="note small spread"><span>Gine Pole según el avance físico al ${esc(fmtD(GP_CARGA.fecha))}: sur 44 % (excavación 100 %, enfierradura y moldaje 76 %) y norte 0 %. Falta cargarlo; este aviso solo lo ven los administradores.</span><button class="btn small primary" id="gp-seed" ${S.saving?"disabled":""}>${S.saving?"Guardando…":"Cargar este avance"}</button></div>`:""}
   <div class="plans">${lados.map(z=>`<div class="grp cap lbl">${esc(z.L.t)} · fundaciones ${fmtP(z.fun,1)} (${z.ok} de ${z.np} patas)</div>${z.L.ids.map(plan).join("")}${planGP(z.u)}`).join("")}</div>
   <p class="small muted" style="margin:0">El avance de fundaciones de cada sector suma los dos anclajes y la suspensión (lo hormigonado en todas sus patas sobre el total de patas, cada pata con el mismo peso) y la fundación de la Gine Pole con su peso en el programa del contratista: ${GP_UNITS.map(u=>`${fmtP(u.w*100,1)} en el ${u.lado}`).join(" y ")}.</p>
   <div class="stack" style="gap:6px"><span class="lbl">Secuencia de actividades por pata</span><div class="steps-legend plain">${as.map((a,i)=>`<span><i>${i+1}</i>${esc(a.nombre)} <span class="muted num">${fmtP(num(a.peso,0))}</span></span>`).join("")}</div></div>
-  <div class="stack" style="gap:6px"><span class="lbl">Secuencia de actividades de la Gine Pole</span><div class="steps-legend plain">${actsG("gp").map((a,i)=>`<span><i>${i+1}</i>${esc(a.nombre)} <span class="muted num">${fmtP(num(a.peso,0),num(a.peso,0)%1!==0)}</span></span>`).join("")}</div></div></section>`;
+  <div class="stack" style="gap:6px"><span class="lbl">Secuencia de actividades de la fundación de la Gine Pole</span><div class="steps-legend plain">${actsG("gp").map((a,i)=>`<span><i>${i+1}</i>${esc(a.nombre)} <span class="muted num">${fmtP(num(a.peso,0),num(a.peso,0)%1!==0)}</span></span>`).join("")}</div></div></section>`;
+  /* montaje de la Gine Pole: solo control (el programa de CML no le da peso) */
+  const planGPM=u=>{const M=gpmInfo(u);
+    return `<div class="pl"><h4><span>${esc(u.nombre)} <span class="muted small mono">${esc(u.id)}</span></span><b>${fmtP(M.tot,1)}</b></h4><span class="small muted">${esc(u.sector.split(" · ")[1]||u.sector)} · ${M.step>=M.n?"terminado":`${M.step}/${M.n} · sigue ${esc(M.next.nombre.toLowerCase())}`} · <button class="linkbtn" style="font-family:var(--f-body)" data-open="cruce|${esc(u.id)}">abrir</button></span>${mtr(M.tot)}<ul>${actsG("gpm").map(a=>`<li>${esc(a.nombre)} · <b class="num">${fmtP(cur(M.k,a.id))}</b></li>`).join("")}</ul></div>`;};
+  h+=`<section class="panel stack"><div class="spread"><h2>Montaje de la Gine Pole</h2><span class="small muted">Solo control: no cambia el montaje del sector ni el avance del cruce.</span></div>
+  <div class="plans">${GP_UNITS.map(planGPM).join("")}</div>
+  <p class="small muted" style="margin:0">El programa de CML no desglosa el montaje de la Gine Pole: solo trae el traslado de la Gine Pole del sur al norte, sin peso. Por eso su avance se registra para control y no entra al % del cruce. Las actividades siguen lo que informa el contratista en terreno; sus pesos son un supuesto, editable en Configuración.</p>
+  <div class="stack" style="gap:6px"><span class="lbl">Secuencia de actividades del montaje de la Gine Pole</span><div class="steps-legend plain">${actsG("gpm").map((a,i)=>`<span><i>${i+1}</i>${esc(a.nombre)} <span class="muted num">${fmtP(num(a.peso,0),num(a.peso,0)%1!==0)}</span></span>`).join("")}</div></div></section>`;
   const vs=vanos("cruce");
   h+=`<section class="panel stack"><h2>Vanos del cruce</h2><div class="tbl-wrap"><table class="tec"><thead><tr><th>Vano</th><th>Ubicación</th><th class="r">Longitud</th><th class="r">Cable piloto</th><th class="r">Circuito 1</th><th class="r">Circuito 2</th><th class="r">Flechado</th><th class="r">Separadores</th><th class="r">Total conductor</th><th class="r">OPGW tendido</th><th class="r">Total OPGW</th></tr></thead><tbody>
   ${vs.map(v=>{const c=x=>{const val=x;return `<td class="r num">${val>=99.95?"<b>100 %</b>":fmtP(val)}</td>`;};return `<tr><td><button class="linkbtn" data-open="cruce|${esc(v.a)}">${esc(v.label)}</button></td><td class="small">${v.a==="2C"&&v.b==="3C"?"Sobre el canal":v.a==="2C"||v.b==="2C"?"Anclaje norte":"Anclaje sur"}</td><td class="r num">${fmtM(v.len)}</td>${c(cur(v.key,"tv_pil"))}${c(circPct(v.key,"1"))}${c(circPct(v.key,"2"))}${c(cur(v.key,"tv_fle"))}${c(cur(v.key,"tv_esp"))}<td class="r num"><b>${fmtP(r.byV[v.key]||0,1)}</b></td>${c(cur(v.key,"tv_opg"))}<td class="r num"><b>${fmtP(r.byO[v.key]||0,1)}</b></td></tr>`;}).join("")}
@@ -2425,13 +2456,16 @@ function actRows(key,g,col,list){const ro=!S.canWrite;const D=S.drw;let condDone
     if(ed)h+=qeHtml(D.edit);
     return h;}).join("");}
 function vDrawerGP(){
-  const D=S.drw,u=gpU(D.gp);if(!u)return "";const I=gpInfo(u),k=I.k,otro=GP_UNITS.find(x=>x!==u),e=estById("cruce",u.susp);
+  const D=S.drw,u=gpU(D.gp);if(!u)return "";const I=gpInfo(u),M=gpmInfo(u),k=I.k,otro=GP_UNITS.find(x=>x!==u),e=estById("cruce",u.susp);
   const hist=allHist(kk=>kk===k).filter(x=>!x.imp).slice(0,12);
-  let h=`<div class="scrim" data-close="1"></div><aside class="drawer" role="dialog" aria-modal="true" aria-label="${esc("Fundación "+u.nombre)}"><div class="dh"><div><span class="chip"><span class="dot" style="--c:${secColor("cruce")}"></span>${esc(secById("cruce").nombre)} · ${esc(u.sector)}</span><h2>Fundación ${esc(u.nombre)}</h2>${estHtml(seEst(I.tot))}</div><button class="xbtn" data-close="1" aria-label="Cerrar">×</button></div><div class="db">`;
-  h+=`<div class="meta"><div><span>Sector</span>${esc(u.sector)}</div><div><span>Contratista</span>${esc((e&&e.contr)||"—")}</div><div><span>Peso en las fundaciones del sector</span><b class="num">${fmtP(u.w*100,1)}</b></div></div>`;
-  h+=figsHtml([["Avance",I.tot,1]])+`<span class="small muted">Toca una actividad para registrar su avance acumulado.</span>`;
-  h+=`<div class="agrp"><h3><span>Actividades</span><span class="num">${fmtP(I.tot,1)}</span></h3>${actRows(k,"gp")}</div>`;
-  h+=`<div class="agrp"><h3><span>Historial en terreno</span></h3>${hist.length?`<div class="feed">${hist.map(x=>{const a=actById(x.a);return `<div class="it"><span class="d">${esc(fmtD(x.fecha))}</span><div class="w">${esc(a?a.nombre:x.a)}<div class="o">${esc(autor(x))}${x.obs?" — "+esc(x.obs):""}</div></div><span class="p num">${fmtP(num(x.pct,0))}</span></div>`;}).join("")}</div>`:`<span class="small muted">Sin registros en terreno.</span>`}</div>`;
+  /* estado: terminada con el montaje al 100 %; sin iniciar sin avance en fundación ni montaje */
+  const est=M.tot>=99.95?"ter":I.tot+M.tot<=0?"sin":"eje";
+  let h=`<div class="scrim" data-close="1"></div><aside class="drawer" role="dialog" aria-modal="true" aria-label="${esc(u.nombre)}"><div class="dh"><div><span class="chip"><span class="dot" style="--c:${secColor("cruce")}"></span>${esc(secById("cruce").nombre)} · ${esc(u.sector)}</span><h2>${esc(u.nombre)}</h2>${estHtml(est)}</div><button class="xbtn" data-close="1" aria-label="Cerrar">×</button></div><div class="db">`;
+  h+=`<div class="meta"><div><span>Sector</span>${esc(u.sector)}</div><div><span>Contratista</span>${esc((e&&e.contr)||"—")}</div><div><span>Peso en las fundaciones del sector</span><b class="num">${fmtP(u.w*100,1)}</b></div><div><span>Peso del montaje</span>Sin peso: solo control</div></div>`;
+  h+=figsHtml([["Fundación",I.tot,1],["Montaje",M.tot,1]])+`<span class="small muted">Toca una actividad para registrar su avance acumulado.</span>`;
+  h+=`<div class="agrp"><h3><span>Fundación</span><span class="num">${fmtP(I.tot,1)}</span></h3>${actRows(k,"gp")}</div>`;
+  h+=`<div class="agrp"><h3><span>Montaje · solo control</span><span class="num">${fmtP(M.tot,1)}</span></h3>${actRows(k,"gpm")}</div>`;
+  h+=`<div class="agrp"><h3><span>Historial en terreno</span></h3>${hist.length?`<div class="feed">${hist.map(x=>{const a=actById(x.a);return `<div class="it"><span class="d">${esc(fmtD(x.fecha))}</span><div class="w">${GPM_IDS.has(x.a)?"Montaje":"Fundación"} · ${esc(a?a.nombre:x.a)}<div class="o">${esc(autor(x))}${x.obs?" — "+esc(x.obs):""}</div></div><span class="p num">${fmtP(num(x.pct,0))}</span></div>`;}).join("")}</div>`:`<span class="small muted">Sin registros en terreno.</span>`}</div>`;
   h+=`<div class="row" style="justify-content:flex-end"><button class="btn small ghost" data-open="cruce|${esc(otro.id)}">${esc(otro.nombre)} →</button></div>`;
   return h+`</div></aside>`;
 }
@@ -2520,7 +2554,7 @@ function unitsFor(r,all){
   if(r.grp==="tva"||r.grp==="opg"||r.grp==="rem"){let vs=vanos(r.sec);if(r.grp==="rem")vs=vs.filter(v=>v.ml);else if(OPG_NO_ML.has(r.act))vs=vs.filter(v=>!v.ml);if(!all){if(r.tt)vs=vs.filter(v=>v.tt===r.tt);if(q)vs=vs.filter(v=>v.label.toLowerCase().includes(q));}
     return vs.map(v=>({uid:v.a+">"+v.b,label:v.label,sub:(v.tt||"").replace("Tramo ","T"),key:v.key,ml:!!v.ml,meta:{kind:"vano",unidad:v.label,a:v.a,b:v.b}}));}
   if(r.grp==="cr")return estr("cruce").flatMap(e=>patas(e.id).map(p=>({uid:e.id+"|"+p.pata,label:e.id+"·"+p.pata,sub:"Torre "+(e.torre||e.id),key:kP("cruce",e.id,p.pata),meta:{kind:"pata",unidad:e.id,pata:p.pata}})));
-  if(r.grp==="gp")return GP_UNITS.map(u=>({uid:u.id,label:u.nombre,sub:u.sector.split(" · ")[1],key:kGP(u.id),meta:{kind:"gp",unidad:u.id}}));
+  if(r.grp==="gp"||r.grp==="gpm")return GP_UNITS.map(u=>({uid:u.id,label:u.nombre,sub:u.sector.split(" · ")[1],key:kGP(u.id),meta:{kind:"gp",unidad:u.id}}));
   let es=estr(r.sec);
   if(!all){if(FUNG.includes(r.grp)&&!r.verTodas)es=es.filter(e=>!e.fund||e.fund===r.grp);if(r.tt)es=es.filter(e=>e.tt===r.tt);if(q)es=es.filter(e=>String(e.id).toLowerCase().includes(q));}
   return es.map(e=>({uid:e.id,label:e.id,sub:(e.tt||"").replace("Tramo ","T")+(e.tipo?" · "+e.tipo.slice(0,4)+".":""),key:kE(r.sec,e.id),meta:{kind:"est",unidad:e.id}}));
@@ -2535,6 +2569,9 @@ function vRegistrar(){
     else h+=`<div class="grp"><span class="lbl">Etapa</span><div class="opts">${etapas().map(e=>`<button class="opt" data-retapa="${e.id}" aria-pressed="${r.etapa===e.id}"><span class="t">${esc(e.nombre)}</span><span class="s num">${fmtP(stg[e.id]||0,1)} en el sector</span></button>`).join("")}</div></div>`;
     if(r.etapa==="fun"&&r.sec==="cruce"){const pg=GP_UNITS.reduce((x,u)=>x+gPct(cur,kGP(u.id),"gp"),0)/GP_UNITS.length;
       h+=`<div class="grp"><span class="lbl">¿Qué fundación?</span><div class="opts"><button class="opt" data-rgrp="cr" aria-pressed="${r.grp==="cr"}"><span class="t">Torres</span><span class="s">Por pata</span></button><button class="opt" data-rgrp="gp" aria-pressed="${r.grp==="gp"}"><span class="t">Gine Pole</span><span class="s num">Norte y sur · ${fmtP(pg,1)}</span></button></div></div>`;}
+    /* montaje en el cruce: torres o Gine Pole (esta, solo control) */
+    if(r.etapa==="mon"&&r.sec==="cruce"){const pm=GP_UNITS.reduce((x,u)=>x+gPct(cur,kGP(u.id),"gpm"),0)/GP_UNITS.length;
+      h+=`<div class="grp"><span class="lbl">¿Qué montaje?</span><div class="opts"><button class="opt" data-rgrp="mon" aria-pressed="${r.grp==="mon"}"><span class="t">Torres</span><span class="s num">Por estructura · ${fmtP(stg.mon||0,1)}</span></button><button class="opt" data-rgrp="gpm" aria-pressed="${r.grp==="gpm"}"><span class="t">Gine Pole</span><span class="s num">Norte y sur · ${fmtP(pm,1)} · solo control</span></button></div></div>`;}
     if(r.etapa==="fun"&&r.sec!=="cruce"){const es=estr(r.sec);
       h+=`<div class="grp"><span class="lbl">Tipo de fundación</span><div class="opts">${FUNG.map(g=>{const n=es.filter(e=>e.fund===g).length;return `<button class="opt" data-rgrp="${g}" aria-pressed="${r.grp===g}"><span class="t">${esc(grupoById(g).nombre)}</span><span class="s">${n} estructura(s)${es.some(e=>!e.fund)?" + sin tipo definido":""}</span></button>`;}).join("")}</div></div>`;}
     if(r.etapa==="ten"){const o=(g,t,s,v)=>`<button class="opt" data-rgrp="${g}" aria-pressed="${r.grp===g}"><span class="t">${t}</span><span class="s">${s} · ${fmtP(v||0,1)}</span></button>`;
@@ -2552,10 +2589,10 @@ function vRegistrar(){
   h+=`</section>`;
   const aids=regAids(r);
   const act=r.act==="__cond"?(aids.length?{id:"__cond",nombre:"Tendido de conductor ("+aids.map(id=>{const a=actById(id);return "C"+a.circ+" "+faseTxt(a.fase).toLowerCase();}).join(", ")+")"}:null):(r.act&&actById(r.act));
-  const word=r.sec==="se"?"elementos":r.grp==="tva"||r.grp==="opg"||r.grp==="rem"?"vanos":r.grp==="cr"?"patas":r.grp==="gp"?"fundaciones":"estructuras";
+  const word=r.sec==="se"?"elementos":r.grp==="tva"||r.grp==="opg"||r.grp==="rem"?"vanos":r.grp==="cr"?"patas":r.grp==="gp"?"fundaciones":r.grp==="gpm"?"Gine Pole":"estructuras";
   h+=`<section class="step ${act?"":"off"} ${r.sel.size?"done":""}"><div class="step-h"><span class="step-n">3</span><div><h3>¿En qué ${word}?</h3><span class="hint">Toca para seleccionar. La barra azul inferior muestra el avance ya registrado.</span></div></div>`;
   if(act){
-    if(r.grp!=="cr"&&r.grp!=="gp"){const tts=[...new Set(estr(r.sec).map(e=>e.tt).filter(Boolean))].sort((a,b)=>ttNum(a)-ttNum(b));
+    if(r.grp!=="cr"&&r.grp!=="gp"&&r.grp!=="gpm"){const tts=[...new Set(estr(r.sec).map(e=>e.tt).filter(Boolean))].sort((a,b)=>ttNum(a)-ttNum(b));
       h+=`<div class="filters"><div class="field"><label for="r-q">Buscar N°</label><input id="r-q" type="search" value="${esc(r.q)}" placeholder="Ej.: 115"></div>${tts.length?`<div class="field"><label for="r-tt">Tramo de tendido</label><select id="r-tt"><option value="">Todos</option>${tts.map(t=>`<option ${r.tt===t?"selected":""}>${esc(t)}</option>`).join("")}</select></div>`:""}${FUNG.includes(r.grp)?`<label class="small row" style="gap:6px"><input type="checkbox" id="r-all" ${r.verTodas?"checked":""}> Ver también otros tipos de fundación</label>`:""}</div>`;}
     const us=unitsFor(r,false);
     h+=`<div class="row"><button class="btn small ghost" data-rsel="pend">Seleccionar pendientes visibles</button><button class="btn small ghost" data-rsel="none">Quitar selección</button><span class="muted num small">${r.sel.size} seleccionada(s) · ${us.length} visibles</span></div>`;
@@ -2590,7 +2627,7 @@ async function guardar(){
   /* lo ya guardado se quita de la selección para no duplicarlo al reintentar */
   r.sel=new Set([...r.sel].filter(uid=>!hechos.has(uid)));
   if(err){saveErr(err,ok,ok+r.sel.size);render();return;}
-  const word=r.sec==="se"?"elemento(s)":r.grp==="tva"||r.grp==="opg"||r.grp==="rem"?"vano(s)":r.grp==="cr"?"pata(s)":r.grp==="gp"?"fundación(es)":"estructura(s)";
+  const word=r.sec==="se"?"elemento(s)":r.grp==="tva"||r.grp==="opg"||r.grp==="rem"?"vano(s)":r.grp==="cr"?"pata(s)":r.grp==="gp"?"fundación(es)":r.grp==="gpm"?"Gine Pole":"estructura(s)";
   if(atras.length)toast(`Guardado en ${ok} ${word}. Atención: en ${atras.length} ya había un registro con fecha posterior, así que su avance vigente no cambió (queda en el historial).`,true);
   else toast(`Avance guardado: ${act.nombre} ${fmtP(r.pct,r.pct%1!==0)} en ${ok} ${word}.`);
   r.obs="";render();
@@ -3367,9 +3404,12 @@ function pgFallback(E,ctx){const id=x=>String(x.e.id).toUpperCase();
   else if(/\banclaje\b/.test(ctx.replace(/pernos de anclaje/g,"")))E=E.filter(x=>/ancl/.test(nrm(x.e.tipo)));
   if(/\bisla\b/.test(ctx))E=E.filter(x=>x.s==="isla");else if(/continente/.test(ctx))E=E.filter(x=>x.s==="continente");
   return E;}
-/* Fundación de la Gine Pole: se mide en su ficha por sector. Su traslado y las demás tareas de la Gine Pole siguen sin equivalencia */
+/* Fundación de la Gine Pole: se mide en su ficha por sector. Su montaje o traslado («Traslado de gine pole desde sur a norte»)
+   va al montaje de la Gine Pole del lado de destino o, si no lo dice, del de la ruta; las demás tareas siguen sin equivalencia */
 const PG_GP=/fundacion gin(?:e)? ?pole (norte|sur)/;
 function pgGpSteps(t){return GP_ACTS.filter(a=>({gp_exc:/excav/,gp_enf:/enfierr/,gp_hor:/hormig/,gp_ret:/retiro/,gp_rel:/relleno|compact/})[a.id].test(t)).map(a=>a.id);}
+const PG_GPM=/gin(?:e)? ?pole/,PG_GPM_V=/montaje|traslado|izaje|armado|erecc/;
+function pgGpmSteps(t){return GPM_ACTS.filter(a=>({gm_tra:/traslado|pre ?-?armado/,gm_mon:/montaje|\barmado|tornamesa|mastil|contrapeso|\bbase\b/,gm_ele:/generador|electrogeno|electric|\btdf\b|canalizac/,gm_aco:/acustic/,gm_pru:/prueba|liberacion/})[a.id].test(t)).map(a=>a.id);}
 function pgFType(ctx){if(/\bpilas?\b/.test(ctx))return ["pila"];if(/helicoidal|\(ah\)|\bah\b|pilote|cabezales? metalic/.test(ctx))return ["amet","ahor"];if(/zapata/.test(ctx))return ["zv"];return null;}
 const pgFg=x=>x.s==="cruce"?"cr":stE(cur,x.s,x.e).fg;
 /* --- qué actividad de la app equivale a cada tarea --- */
@@ -3481,6 +3521,8 @@ function pgModel(P){const g=gc(),c=PGM.get(P);if(c&&c.g===g)return c.M;
     const r={t,path,ctx,parts:null,E:[],V:[],pata:null,soloV:false,sl:"",ml:"",why:"",w:0};recs.push(r);
     /* bajadas, reserva y mufa (cajas de empalme) del OPGW sí se miden: actividad de torre; sus suministros y la fusión de fibra no */
     {const gm=se?null:PG_GP.exec(ctx);if(gm){const u=gpLado(gm[1]),ids=pgGpSteps(own);r.parts=[{t:"gp",u:u.id,ids,l:"Fundación Gine Pole · "+(ids.length?ids.map(id=>GP_ACTS.find(a=>a.id===id).nombre.toLowerCase()).join(", "):"completa")}];r.sl=u.nombre;r.ml=r.parts[0].l;continue;}}
+    if(!se&&PG_GPM.test(own)&&PG_GPM_V.test(own)&&!PG_EXCL.test(own)){const lm=/\b(?:a|al|hacia) (norte|sur)\b/.exec(own)||/\b(norte|sur)\b/.exec(ctx);
+      if(lm){const u=gpLado(lm[1]),ids=pgGpmSteps(own);r.parts=[{t:"gp",g:"gpm",u:u.id,ids,l:"Montaje Gine Pole · "+(ids.length?ids.map(id=>GPM_ACTS.find(a=>a.id===id).nombre.toLowerCase()).join(", "):"completo")}];r.sl=u.nombre;r.ml=r.parts[0].l;continue;}}
     const opOk=!se&&/opgw|cable de guardia/.test(ctx)&&/mufa|caja|bajad|reserva/.test(own)&&!/suministr|procurement|compra|transporte|ingenier|fusion|fibra/.test(ctx);
     if(!opOk&&(PG_EXCL.test(ctx)||(se?PG_EXCL_SE:PG_EXCL_LIN).test(ctx))){r.why="Fuera de lo que mide la app (ingeniería, suministros, permisos, pruebas u obras auxiliares)";continue;}
     if(se){const p=pgRuleSE(own,ctx);if(!p){r.why="Sin partida equivalente en la S/E de la app";continue;}r.parts=p;r.sl=p[0].sl;r.ml=p[0].l;continue;}
@@ -3530,7 +3572,7 @@ function pgValE(get,p,x,pata){const s=x.s,e=x.e;
   return null;}
 function pgPartVal(r,p,get){
   if(p.t==="se")return pgAvgN(p.its.map(it=>p.ids.length?pgAvg(get,kSE(it.cat,it.id),p.ids):seItemPct(get,it)));
-  if(p.t==="gp")return p.ids.length?pgAvg(get,kGP(p.u),p.ids):gPct(get,kGP(p.u),"gp");
+  if(p.t==="gp")return p.ids.length?pgAvg(get,kGP(p.u),p.ids):gPct(get,kGP(p.u),p.g||"gp");
   if(p.t==="lib"){const vals=[];if(!r.soloV)for(const x of r.E){const k=kLibE(x.s,x.e.id);if(libUnit(k))vals.push(pgLibVal(k,p.ser));}
     for(const y of r.V){const k=kLibV(y.s,y.v.a,y.v.b);if(libUnit(k))vals.push(pgLibVal(k,p.ser));}return pgAvgN(vals);}
   if(p.on==="v"||p.t==="tva"){if(p.t==="a"&&!p.r.length)return null;const V=p.t==="a"&&p.r.every(id=>OPG_NO_ML.has(id))?r.V.filter(y=>!y.v.ml):r.V;return pgAvgN(V.map(y=>p.t==="tva"?gPct(get,y.v.key,"tva"):pgAvg(get,y.v.key,p.r)));}
@@ -4226,7 +4268,8 @@ function exAlcance(q,f){if(f.se)return listaTxt([...q.sl],2);
   return V.length?(V.length<=2?(V.length===1?"vano ":"vanos ")+V.join(", "):`${V.length} vanos (${V[0]} a ${V[V.length-1]})`):"";}
 /* --- programado vs ejecutado por frente, a la fecha de corte: en la línea, fundaciones y montaje en estructuras y tendido
    de conductor en km de línea (promedio de los dos circuitos); en el cruce, % por actividad de fundación en la torre de
-   suspensión y en los anclajes de cada lado (las que avanzaron en el período, están en ejecución o atrasadas).
+   suspensión y en los anclajes de cada lado, y de la Gine Pole del lado, fundación y montaje (las que avanzaron en el
+   período, están en ejecución o atrasadas).
    Programado = línea base de las tareas del programa del contratista; si un elemento tiene varias tareas, valen las de
    alcance más acotado y, entre ellas, la menos avanzada --- */
 const EX_PV_T={fun:p=>p.t==="fun"||p.t==="fs",mon:p=>p.t==="a"&&p.on==="e"&&p.ids.some(id=>/^mo_(mon|gir|tor)$/.test(id)),ten:p=>p.t==="tva"||(p.t==="a"&&p.on==="v"&&p.ids.includes("@cond"))};
@@ -4256,10 +4299,11 @@ function exPvE(x){if(x.pve)return x.pve;
           if((p1!=null&&(p1-(p0||0)>0.01||(p1>0.01&&p1<99.95)||p1-e1>0.5))||e1-(e0||0)>0.01||(e1>0.01&&e1<99.95))rows.push({t:a.nombre,u:"%",p:p1,e:e1});}
         return {t:t+" "+ids.join(" y "),rows:rows.slice(0,5)};});
       /* Gine Pole del lado: se agrega solo si tiene actividades en el período, con el mismo criterio */
-      {const u=gpLado(L.id),k=kGP(u.id),rows=[],pGP=(a,t)=>{if(!M)return null;const v=[];for(const r of M.meas)if(r.parts.some(p=>p.t==="gp"&&p.u===u.id&&(!p.ids.length||p.ids.includes(a.id)))){const z=pl(r,t);if(z!=null)v.push(z);}return pgAvgN(v);};
-        for(const a of actsG("gp")){const e1=x.g1(k,a.id),e0=x.g0(k,a.id),p1=pGP(a,tm),p0=pGP(a,tm0);
+      /* y su montaje (solo control), que solo tiene programado si el programa trae una tarea equivalente */
+      for(const [g,tg] of [["gp","Fundación Gine Pole"],["gpm","Montaje Gine Pole (solo control)"]]){const u=gpLado(L.id),k=kGP(u.id),rows=[],pGP=(a,t)=>{if(!M)return null;const v=[];for(const r of M.meas)if(r.parts.some(p=>p.t==="gp"&&(p.g||"gp")===g&&p.u===u.id&&(!p.ids.length||p.ids.includes(a.id)))){const z=pl(r,t);if(z!=null)v.push(z);}return pgAvgN(v);};
+        for(const a of actsG(g)){const e1=x.g1(k,a.id),e0=x.g0(k,a.id),p1=pGP(a,tm),p0=pGP(a,tm0);
           if((p1!=null&&(p1-(p0||0)>0.01||(p1>0.01&&p1<99.95)||p1-e1>0.5))||e1-e0>0.01||(e1>0.01&&e1<99.95))rows.push({t:a.nombre,u:"%",p:p1,e:e1});}
-        if(rows.length)grs.push({t:"Fundación Gine Pole",rows});}
+        if(rows.length)grs.push({t:tg,rows});}
       if(grs.some(g=>g.rows.length))out.cru.push({L,f:fc.f,grs});}}
   return x.pve=out;}
 /* estructuras de un frente en tramos continuos de la línea («estructuras 1–14 y 42–180»); muy repartidas, solo la cantidad */
@@ -4567,7 +4611,7 @@ function vDatos(){
   const cLin=card("Avance de la línea","CSV · punto y coma","Matriz general y matriz del cruce. Actualiza la lista de estructuras y el avance de obras preliminares, fundaciones y montaje. No toca lo registrado en terreno con fecha igual o posterior al corte.",
     imp?`<div class="dlast ok">Última carga: corte del <b>${fmtD(imp.fecha)}</b> · ${imp.estructuras} estructuras, ${imp.patas} patas del cruce · ${imp.cambios} con cambios</div>`:`<div class="dlast">Aún no se ha cargado.</div>`,
     `<div class="dzone">${dropHtml("i-gen","Control de avance (Excel .xlsx) o matriz general (CSV)",XLSX_ACC+","+CSV_ACC)}${dropHtml("i-cru","Matriz del cruce (CSV, opcional)",CSV_ACC)}${fechaF("i-fecha","Fecha de corte",D.fLin)}</div>
-    ${P&&P.tipo==="lin"?prevHtml(P,"i-run"):`<div class="row"><button class="btn" id="i-prev" ${busy||!S.up["i-gen"]?"disabled":""}>Revisar cambios</button><span class="small muted">Sube el Excel tal como está: se leen sus hojas «Matriz General» y «Matriz Cruce Fundaciones». También sirve el CSV de siempre.</span></div>`}`);
+    ${P&&P.tipo==="lin"?prevHtml(P,"i-run"):`<div class="row"><button class="btn" id="i-prev" ${busy||!S.up["i-gen"]?"disabled":""}>Revisar cambios</button><span class="small muted">Sube el Excel tal como está: se leen sus hojas «Matriz General» y «Matriz Cruce Fundaciones», con la fundación y el montaje de la Gine Pole. También sirve el CSV de siempre.</span></div>`}`);
   const cSE=card("Avance de la subestación","CSV · punto y coma",`Matrices de obras civiles y de estructuras de la S/E Tineo (${SE_CONTRATISTA}). Actualiza el avance de fundaciones, estructuras, canaletas y drenajes.`,
     seI?`<div class="dlast ok">Última carga: corte del <b>${fmtD(seI.fecha)}</b> · ${seI.filas} elementos leídos · ${seI.cambios} con cambios</div>`:`<div class="dlast">Aún no se ha cargado.</div>`,
     `<div class="dzone">${dropHtml("se-f","Matriz de fundaciones (con canaletas y drenajes)",CSV_ACC)}${dropHtml("se-e","Matriz de estructuras",CSV_ACC)}${fechaF("se-fecha","Fecha de corte",D.fSE)}</div>
@@ -4751,7 +4795,24 @@ function parseCruce(txt){
     const a={};for(const [c,aid] of Object.entries(COLS_C)){const v=pv(r[+c]);if(v>0)a[aid]=v;}
     vals.set(kP("cruce",est,pata),{meta:{sector:"cruce",unidad:est,pata,kind:"pata"},acts:a});
     chk.n++;if(Math.abs(gPct((k,x)=>a[x]||0,"","cr")-pv(r[18]))>0.6)chk.bad.push(est+"-"+pata);}
+  parseGinPole(rows,vals,chk);
   return {patas:pts,vals,chk};
+}
+/* Gine Pole, debajo del resumen de la misma hoja: bloques «FUNDACIÓN GIN POLE» y «MONTAJE GIN POLE» (solo control).
+   Filas con N° en A y la unidad (GP-S / GP-N) en B; columnas F a J = actividades en el orden de GP_ACTS y GPM_ACTS; K = total del Excel.
+   Los valores del Excel son fracciones (1 = 100 %). Solo se toca el bloque que trae el Excel (grps): si falta el de montaje,
+   el montaje de la app no cambia */
+function parseGinPole(rows,vals,chk){let g=null;
+  const gv=t=>{t=String(t==null?"":t).trim();if(!t)return 0;const n=num(t.replace("%","").replace(/\s/g,""),0);return clamp(t.includes("%")||n>1?n:n*100,0,100);};
+  for(const r of rows){const c0=nrm(r[0]||"");
+    if(/^fundacion gin(e)? ?pole/.test(c0)){g="gp";continue;}
+    if(/^montaje gin(e)? ?pole/.test(c0)){g="gpm";continue;}
+    if(!g||!/^\d+$/.test(c0))continue;
+    const u=gpU((r[1]||"").trim().toUpperCase());if(!u)continue;
+    const k=kGP(u.id),x=vals.get(k)||{meta:{sector:"cruce",unidad:u.id,kind:"gp",grps:[]},acts:{}};
+    (g==="gp"?GP_ACTS:GPM_ACTS).forEach((a,i)=>{const v=gv(r[5+i]);if(v>0)x.acts[a.id]=v;});
+    if(!x.meta.grps.includes(g))x.meta.grps.push(g);vals.set(k,x);
+    chk.n++;if(Math.abs(gPct((kk,aa)=>x.acts[aa]||0,"",g)-gv(r[10]))>0.6)chk.bad.push(u.id+(g==="gpm"?" montaje":" fundación"));}
 }
 /* El Excel se lee en el navegador (SheetJS) y cada hoja se convierte al mismo CSV con punto y coma que da «Guardar como CSV» en Excel
    (valores tal como se ven, p. ej. «95,0 %»), así la carga sigue exactamente el mismo camino que con los CSV */
@@ -4767,7 +4828,7 @@ async function xlsxMatrices(f){await loadXLSX();
   if(!gen)throw new Error("El Excel no tiene la hoja «Matriz General».");
   return {gen,cru};}
 async function decodeBuf(buf){try{return new TextDecoder("utf-8",{fatal:true}).decode(buf);}catch(e){return new TextDecoder("windows-1252").decode(buf);}}
-function managedFor(meta){if(meta.kind==="pata")return actsG("cr").map(a=>a.id);const gs=meta.sector==="cruce"?["pre","mon"]:["pre","amet","ahor","zv","pila","mon"];return acts().filter(a=>gs.includes(a.g)).map(a=>a.id);}
+function managedFor(meta){if(meta.kind==="pata")return actsG("cr").map(a=>a.id);if(meta.kind==="gp")return (meta.grps||[]).flatMap(g=>actsG(g).map(a=>a.id));const gs=meta.sector==="cruce"?["pre","mon"]:["pre","amet","ahor","zv","pila","mon"];return acts().filter(a=>gs.includes(a.g)).map(a=>a.id);}
 /* ¿El valor vigente de esta actividad viene de una importación de Excel? (las cargas antiguas no marcaban "imp" en act, pero su historial sí) */
 function vigenteImportado(d,a){const x=d&&d.act&&d.act[a];if(!x)return true;return !!(x.imp||(d.hist&&d.hist["i"+x.ts+"_"+a]&&d.hist["i"+x.ts+"_"+a].imp));}
 /* No reemplazar lo registrado en terreno (en la app) con fecha igual o posterior al corte del Excel */
@@ -4933,6 +4994,8 @@ function descargarCSV(){
   for(const s of secs())for(const v of vanos(s.id)){const p=S.P.sec[s.id].byV[v.key]||0,po=S.P.sec[s.id].byO[v.key]||0;const m=x=>v.len!=null?f(v.len*x/100):"";L.push([s.nombre,v.label,v.tt,v.len!=null?f(v.len):""].concat(actsG("tva").map(a=>f(cur(v.key,a.id))),[f(p)],actsG("opg").map(a=>v.ml&&OPG_NO_ML.has(a.id)?"":f(cur(v.key,a.id))),[f(po)],actsG("rem").map(a=>v.ml?f(cur(v.key,a.id)):""),[m(circPct(v.key,"1")),m(circPct(v.key,"2")),m(cur(v.key,"tv_opg"))]).map(q).join(";"));}
   L.push("");L.push("FUNDACIÓN GINE POLE (CRUCE)");L.push("Sector;"+actsG("gp").map(a=>a.nombre+" %").join(";")+";Total %");
   for(const u of GP_UNITS)L.push([u.sector].concat(actsG("gp").map(a=>f(cur(kGP(u.id),a.id))),[f(gPct(cur,kGP(u.id),"gp"))]).map(q).join(";"));
+  L.push("");L.push("MONTAJE GINE POLE (CRUCE, solo control: no entra al avance)");L.push("Sector;"+actsG("gpm").map(a=>a.nombre+" %").join(";")+";Total %");
+  for(const u of GP_UNITS)L.push([u.sector].concat(actsG("gpm").map(a=>f(cur(kGP(u.id),a.id))),[f(gPct(cur,kGP(u.id),"gpm"))]).map(q).join(";"));
   L.push("");L.push("RESUMEN");L.push("Sector;"+etapas().map(e=>e.nombre+" %").join(";")+";Total sector %");
   for(const s of secs()){const r=S.P.sec[s.id];L.push([s.nombre].concat(etapas().map(e=>f(r.stg[e.id]||0)),[f(r.pct)]).map(q).join(";"));}
   L.push(["LÍNEA (Continente + Cruce + Isla)"].concat(etapas().map(()=>""),[f(S.P.lineaPct)]).map(q).join(";"));
