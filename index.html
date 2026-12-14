@@ -921,9 +921,9 @@ button.lc:hover,.lc.on{outline:2px solid var(--ink);outline-offset:1px;z-index:1
 "use strict";
 const SECTORES_BASE=[{id:"continente",nombre:"Continente"},{id:"cruce",nombre:"Cruce"},{id:"isla",nombre:"Isla"}];
 /* admin:true = solo administradores (Reporte semanal y Programas: además el servidor no entrega los programas ni los comentarios a los demás) */
-const TABS=[{id:"resumen",t:"Resumen"},{id:"reporte",t:"Reporte semanal",admin:true},{id:"programas",t:"Programas",admin:true},{id:"linea",t:"Pictograma de la línea"},{id:"modelo3d",t:"Modelo 3D"},{id:"cruce",t:"Cruce Chacao"},{id:"se",t:"S/E Tineo"},{id:"registrar",t:"Registrar avance"},{id:"liberaciones",t:"Liberaciones"},{id:"estructuras",t:"Estructuras"},{id:"herramientas",t:"Herramientas"},{id:"datos",t:"Carga y descarga",admin:true},{id:"config",t:"Configuración",admin:true}];
+const TABS=[{id:"resumen",t:"Resumen"},{id:"reporte",t:"Reporte semanal",admin:true},{id:"programas",t:"Programas",admin:true},{id:"linea",t:"Pictograma de la línea"},{id:"modelo3d",t:"Modelo 3D"},{id:"cruce",t:"Cruce Chacao"},{id:"se",t:"S/E Tineo"},{id:"registrar",t:"Registrar avance"},{id:"liberaciones",t:"Liberaciones"},{id:"estructuras",t:"Estructuras"},{id:"fundaciones",t:"Cambios de fundación"},{id:"herramientas",t:"Herramientas"},{id:"datos",t:"Carga y descarga",admin:true},{id:"config",t:"Configuración",admin:true}];
 /* versión de la página: se muestra en el rótulo para confirmar que GitHub Pages ya entrega el archivo nuevo */
-const APP_VER="11-12-2026a";
+const APP_VER="14-12-2026a";
 const FUNG=["amet","ahor","zv","pila"];
 const ABBR={amet:"AM",ahor:"AH",zv:"ZV",pila:"PI",cr:"CR"};
 const EST_TXT={ter:"Terminada",eje:"En ejecución",sin:"Sin iniciar"};
@@ -1562,16 +1562,20 @@ function render(){
     else html+=`<div class="panel empty stack" style="align-items:center"><h2>La app aún no tiene datos cargados</h2><p>${S.canAdmin?"Ve a <b>Carga y descarga</b> y restaura el respaldo de la app (archivo JSON).":"Un administrador debe cargar los datos del proyecto."}</p>${S.canAdmin?`<button class="btn primary" data-tab="datos">Ir a Carga y descarga</button>`:""}</div>`;
     m.innerHTML=html;$("#drawer").innerHTML="";restoreFocus(fid,selS);return;}
   {const tb=TABS.find(t=>t.id===S.tab);if(tb&&tb.admin&&!S.canAdmin)S.tab="resumen";}
-  html+=({resumen:vResumen,reporte:vReporte,programas:vProgramas,linea:vLinea,modelo3d:vModelo3D,cruce:vCruce,se:vSE,registrar:vRegistrar,liberaciones:vLiberaciones,estructuras:vEstructuras,herramientas:vHerramientas,datos:vDatos,config:vConfig}[S.tab]||vResumen)();
+  html+=({resumen:vResumen,reporte:vReporte,programas:vProgramas,linea:vLinea,modelo3d:vModelo3D,cruce:vCruce,se:vSE,registrar:vRegistrar,liberaciones:vLiberaciones,estructuras:vEstructuras,fundaciones:vFundaciones,herramientas:vHerramientas,datos:vDatos,config:vConfig}[S.tab]||vResumen)();
   /* las tablas con scroll propio (data-keep-scroll) conservan su posición al redibujar */
   const keep=[...document.querySelectorAll("[data-keep-scroll]")].map(el=>[el.id,el.scrollTop]);
   m.innerHTML=html;
   for(const [id,t] of keep){const el=id&&document.getElementById(id);if(el)el.scrollTop=t;}
   if(S.tab==="liberaciones")libMapMount();
+  if(S.tab==="fundaciones"&&window.FC)window.FC.mount($("#fc-root"));
   $("#drawer").innerHTML=S.drw?vDrawer():"";
   const db=$("#drawer .db");if(db)db.scrollTop=scrollDb;
   restoreFocus(fid,selS);
 }
+/* Cambios de fundación vs. cotizado: la pestaña la dibuja fundaciones.js dentro de #fc-root */
+function vFundaciones(){return window.FC?`<div id="fc-root"></div>`:`<div class="panel"><span class="muted">No se pudo cargar el módulo de fundaciones (fundaciones.js). Recarga la página con Ctrl + F5.</span></div>`;}
+window.FCX={sb:()=>sb,S,esc,toast,today,fmtD,grupoById,allEst};
 function restoreFocus(fid,selS){if(!fid)return;const el=document.getElementById(fid);if(el&&document.activeElement!==el){el.focus({preventScroll:true});if(selS!=null&&el.setSelectionRange){try{el.setSelectionRange(selS,selS);}catch(e){}}}}
 function importBanner(){
   const I=S.imp;
@@ -5190,7 +5194,7 @@ async function handleSession(session,force){
   /* (solo con usuario: sin sesión hay que mostrar siempre el ingreso, aunque la página parta en "cargando") */
   if(!force&&uid===S.me&&(S.state==="ok"||S.state==="setpass"||(uid&&S.state==="loading")))return;
   S.me=uid;S.authErr="";
-  if(!uid){if(S.chan){sb.removeChannel(S.chan);S.chan=null;}S.cfg=null;S.uni=null;S.av=new Map();S.prog=new Map();S.rnotas={};S.n8n=null;S.cargas=null;S.up={};S.prev=null;S.libPc=null;S.dirty=false;S.draft=null;S.rep.notaEd=null;S.canWrite=false;S.canAdmin=false;S.drw=null;S.state="login";render();return;}
+  if(!uid){if(window.FC)window.FC.reset();if(S.chan){sb.removeChannel(S.chan);S.chan=null;}S.cfg=null;S.uni=null;S.av=new Map();S.prog=new Map();S.rnotas={};S.n8n=null;S.cargas=null;S.up={};S.prev=null;S.libPc=null;S.dirty=false;S.draft=null;S.rep.notaEd=null;S.canWrite=false;S.canAdmin=false;S.drw=null;S.state="login";render();return;}
   const u=session.user;S.userEmail=u.email||"";S.userName=(u.user_metadata&&(u.user_metadata.nombre||u.user_metadata.full_name||u.user_metadata.name))||S.userEmail;
   if(S.authMode==="setpass"){S.state="setpass";render();return;}
   S.state="loading";render();vigilarCarga();
@@ -5215,5 +5219,6 @@ render();
 })();
 })();
 </script>
+<script src="fundaciones.js?v=14-12-2026a"></script>
 </body>
 </html>
